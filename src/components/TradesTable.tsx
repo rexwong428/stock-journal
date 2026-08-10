@@ -4,6 +4,7 @@ import { PnlValue } from "@/components/PnlValue";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { daysBetween, formatDate, formatNumber, formatPercent, formatR, formatUsd } from "@/lib/format";
 import { sectorLabel } from "@/lib/sectors";
+import { useSymbolPrices } from "@/hooks/usePrices";
 import { tradeR } from "@/services/stats";
 import type { Trade } from "@/types/db";
 import { cn } from "@/lib/utils";
@@ -21,6 +22,7 @@ export function TradesTable({
   variant?: "compact" | "full";
 }) {
   const { t, langPick } = useLanguage();
+  const { data: prices } = useSymbolPrices();
   const full = variant === "full";
 
   if (trades.length === 0) {
@@ -68,11 +70,26 @@ export function TradesTable({
         </TableHeader>
         <TableBody>
           {trades.map((trade) => {
-            const r = tradeR(trade);
-            const days = daysBetween(trade.entry_date, trade.exit_date);
-            const entryCost = trade.entry_price * trade.quantity * (trade.multiplier ?? 1);
+            const isOpen = trade.status === "open";
+            const marketPrice = isOpen ? prices?.get(trade.symbol) ?? null : null;
+            const mult = trade.multiplier ?? 1;
+            const entryCost = trade.entry_price * trade.quantity * mult;
+            // Open + priced positions show mark-to-market P/L (like the
+            // spreadsheet's Market Price column); closed trades show realized.
+            const dir = trade.direction === "long" ? 1 : -1;
+            const displayPnl =
+              trade.pnl !== null
+                ? trade.pnl
+                : marketPrice !== null
+                  ? Math.round((marketPrice - trade.entry_price) * dir * trade.quantity * mult * 100) / 100
+                  : null;
+            const r = tradeR({ pnl: displayPnl, risk_amount: trade.risk_amount });
+            const days = daysBetween(
+              trade.entry_date,
+              trade.exit_date ?? (isOpen ? new Date().toISOString().slice(0, 10) : null),
+            );
             const riskPct = trade.risk_amount !== null && entryCost > 0 ? trade.risk_amount / entryCost : null;
-            const pnlPct = trade.pnl !== null && entryCost > 0 ? trade.pnl / entryCost : null;
+            const pnlPct = displayPnl !== null && entryCost > 0 ? displayPnl / entryCost : null;
             return (
               <TableRow
                 key={trade.id}
@@ -130,7 +147,7 @@ export function TradesTable({
                   </>
                 )}
                 <TableCell className="text-right font-stat">
-                  <PnlValue value={trade.pnl} />
+                  <PnlValue value={displayPnl} />
                 </TableCell>
                 {full && (
                   <TableCell
@@ -152,7 +169,11 @@ export function TradesTable({
                 >
                   {formatR(r)}
                 </TableCell>
-                {full && <TableCell className="text-right font-stat text-muted-foreground">—</TableCell>}
+                {full && (
+                  <TableCell className="text-right font-stat">
+                    {marketPrice === null ? <span className="text-muted-foreground">—</span> : formatUsd(marketPrice)}
+                  </TableCell>
+                )}
                 <TableCell className="text-right font-stat">{days ?? "—"}</TableCell>
                 {full ? (
                   <TableCell className="whitespace-nowrap text-muted-foreground">

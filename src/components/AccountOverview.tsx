@@ -42,11 +42,13 @@ export function AccountOverview({
   capital,
   riskPct,
   year,
+  prices,
 }: {
   trades: Trade[];
   capital: number | null;
   riskPct: number;
   year: number;
+  prices?: Map<string, number>;
 }) {
   const { t } = useLanguage();
 
@@ -66,8 +68,10 @@ export function AccountOverview({
     );
   }
 
-  const o = computeAccountOverview(trades, capital, riskPct, year);
+  const o = computeAccountOverview(trades, capital, riskPct, year, prices);
   const pnlClass = (v: number) => (v > 0 ? "text-profit" : v < 0 ? "text-loss" : undefined);
+  const marked = o.pricedOpenCount > 0;
+  const unpricedOpen = o.openCount - o.pricedOpenCount;
 
   return (
     <Card>
@@ -96,8 +100,19 @@ export function AccountOverview({
             value={formatUsd(o.cash)}
             sub={o.cashPct === null ? undefined : formatPercent(o.cashPct)}
           />
-          <Row label={t("overview.positionsCost")} value={formatUsd(o.equityCost)} sub={`× ${o.openCount}`} />
-          <Row label="NAV" value={formatUsd(o.nav)} />
+          {marked ? (
+            <>
+              <Row label={t("overview.positionsMarket")} value={formatUsd(o.equityMarket)} sub={`× ${o.openCount}`} />
+              <Row
+                label={t("overview.unrealized")}
+                value={formatUsd(o.unrealized)}
+                valueClass={pnlClass(o.unrealized)}
+              />
+            </>
+          ) : (
+            <Row label={t("overview.positionsCost")} value={formatUsd(o.equityCost)} sub={`× ${o.openCount}`} />
+          )}
+          <Row label="NAV" value={formatUsd(o.navMarket)} />
           <Row
             label={t("overview.pdd")}
             value={formatUsd(o.pdd)}
@@ -107,7 +122,12 @@ export function AccountOverview({
           <Row label="PDD NAV" value={formatUsd(o.pddNav)} valueClass={pddClass(o.pddPct)} />
         </div>
         <p className="mt-2 text-[11px] text-muted-foreground sm:col-span-2">
-          {t("overview.costBasisNote")}
+          {!marked && t("overview.costBasisNote")}
+          {marked && unpricedOpen > 0 && (
+            <span className="text-warning">
+              ⚠ {unpricedOpen} {t("overview.unpricedSuffix")}
+            </span>
+          )}
           {o.openWithoutStop > 0 && (
             <span className="ml-2 text-warning">
               ⚠ {o.openWithoutStop} {t("overview.noStopSuffix")}

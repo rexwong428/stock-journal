@@ -38,6 +38,8 @@ export const translations = {
   // Dashboard
   "dash.title": { en: "Dashboard", zh: "總覽" },
   "dash.allAccounts": { en: "All accounts", zh: "全部帳戶" },
+  "dash.refreshPrices": { en: "Refresh prices", zh: "更新報價" },
+  "dash.pricesRefreshed": { en: "Prices refreshed", zh: "報價已更新" },
   "dash.trades": { en: "Closed trades", zh: "已平倉交易" },
   "dash.openTrades": { en: "Open positions", zh: "持倉中" },
   "dash.winRate": { en: "Win rate", zh: "勝率" },
@@ -69,6 +71,12 @@ export const translations = {
   "overview.ytdPnl": { en: "YTD P/L", zh: "YTD 損益" },
   "overview.cash": { en: "Cash", zh: "現金" },
   "overview.positionsCost": { en: "Positions (cost)", zh: "持倉（成本）" },
+  "overview.positionsMarket": { en: "Positions (market)", zh: "持倉（市值）" },
+  "overview.unrealized": { en: "Unrealized P/L", zh: "未實現損益" },
+  "overview.unpricedSuffix": {
+    en: "open position(s) without a quote — carried at cost",
+    zh: "個持倉未有報價——以成本價計",
+  },
   "overview.pdd": { en: "PDD (all stops hit)", zh: "PDD（全部止損時）" },
   "overview.expectancyUsd": { en: "Expectancy ($/trade)", zh: "期望值（每筆 $）" },
   "overview.costBasisNote": {

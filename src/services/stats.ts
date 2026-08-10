@@ -122,9 +122,16 @@ export interface AccountOverview {
   openCount: number;
   openLongCost: number;
   openShortProceeds: number;
-  equityCost: number; // long cost − short proceeds (cost basis, no live quotes)
+  equityCost: number; // long cost − short proceeds (cost basis)
+  /** Market value of open positions; unpriced positions carried at cost. */
+  equityMarket: number;
+  /** Unrealized P/L over PRICED open positions only. */
+  unrealized: number;
+  /** Open positions that have a cached market price. */
+  pricedOpenCount: number;
   cash: number;
-  nav: number;
+  nav: number; // cost basis: capital + realized
+  navMarket: number; // cash + market equity (= nav when nothing is priced)
   cashPct: number | null;
   /** Potential drawdown: total $ lost if every open position hits its stop. */
   pdd: number;
@@ -141,7 +148,13 @@ export interface AccountOverview {
  * realized P/L. PDD follows the sheet's definition: NAV loss if every open
  * position stops out at its initial stop.
  */
-export function computeAccountOverview(trades: Trade[], capital: number, riskPct: number, year: number): AccountOverview {
+export function computeAccountOverview(
+  trades: Trade[],
+  capital: number,
+  riskPct: number,
+  year: number,
+  prices?: Map<string, number>,
+): AccountOverview {
   const closed = trades.filter((t) => t.status === "closed" && t.pnl !== null);
   const open = trades.filter((t) => t.status === "open");
 
@@ -158,15 +171,34 @@ export function computeAccountOverview(trades: Trade[], capital: number, riskPct
   const cash = capital + realizedAll - openLongCost + openShortProceeds;
   const nav = cash + equityCost; // = capital + realizedAll at cost basis
 
+  // Mark-to-market: priced positions at market, the rest carried at cost.
+  let equityMarket = 0;
+  let unrealized = 0;
+  let pricedOpenCount = 0;
+  for (const t of open) {
+    const dir = t.direction === "long" ? 1 : -1;
+    const cost = notional(t);
+    const price = prices?.get(t.symbol);
+    if (price !== undefined && price > 0) {
+      const marketValue = price * t.quantity * (t.multiplier ?? 1);
+      equityMarket += dir * marketValue;
+      unrealized += dir * (marketValue - cost);
+      pricedOpenCount += 1;
+    } else {
+      equityMarket += dir * cost;
+    }
+  }
+  const navMarket = cash + equityMarket;
+
   const pdd = open.reduce((acc, t) => acc + (t.risk_amount ?? 0), 0);
   const openWithoutStop = open.filter((t) => !t.risk_amount).length;
 
   return {
     capital,
     riskPct,
-    // 1R floats with NAV (capital + realized P/L at cost basis), not with the
-    // original capital — as the account grows or shrinks, so does the risk unit.
-    oneR: round2c((nav * riskPct) / 100),
+    // 1R floats with the (market) NAV — as the account grows, so does the
+    // risk unit. Equals the cost-basis NAV when nothing is priced.
+    oneR: round2c((navMarket * riskPct) / 100),
     realizedAll: round2c(realizedAll),
     realizedYtd: round2c(realizedYtd),
     ytdPct: capital > 0 ? realizedYtd / capital : 0,
@@ -174,15 +206,42 @@ export function computeAccountOverview(trades: Trade[], capital: number, riskPct
     openLongCost: round2c(openLongCost),
     openShortProceeds: round2c(openShortProceeds),
     equityCost: round2c(equityCost),
+    equityMarket: round2c(equityMarket),
+    unrealized: round2c(unrealized),
+    pricedOpenCount,
     cash: round2c(cash),
     nav: round2c(nav),
-    cashPct: nav !== 0 ? cash / nav : null,
+    navMarket: round2c(navMarket),
+    cashPct: navMarket !== 0 ? cash / navMarket : null,
     pdd: round2c(pdd),
-    pddPct: nav > 0 ? pdd / nav : null,
-    pddNav: round2c(nav - pdd),
+    pddPct: navMarket > 0 ? pdd / navMarket : null,
+    pddNav: round2c(navMarket - pdd),
     openWithoutStop,
     expectancyUsd: closed.length ? round2c(realizedAll / closed.length) : null,
   };
+}
+
+export interface NavSnapshotLike {
+  snapshot_date: string;
+  nav: number;
+  cash: number;
+}
+
+/** Overlay real mark-to-market snapshots onto the cost-basis daily series and
+ *  recompute day-over-day NAV change. Snapshot days win; other days keep the
+ *  reconstructed cost-basis values. */
+export function mergeNavSnapshots(series: DailyNavPoint[], snapshots: NavSnapshotLike[]): DailyNavPoint[] {
+  if (snapshots.length === 0) return series;
+  const byDate = new Map(snapshots.map((s) => [s.snapshot_date.slice(0, 10), s]));
+  let prevNav: number | null = null;
+  return series.map((point) => {
+    const snap = byDate.get(point.date);
+    const nav = snap ? Math.round(snap.nav * 100) / 100 : point.nav;
+    const cash = snap ? Math.round(snap.cash * 100) / 100 : point.cash;
+    const navChangePct = prevNav !== null && prevNav !== 0 ? (nav - prevNav) / prevNav : 0;
+    prevNav = nav;
+    return { date: point.date, nav, cash, navChangePct };
+  });
 }
 
 const round2c = (n: number) => Math.round(n * 100) / 100;

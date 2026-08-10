@@ -18,6 +18,17 @@ export interface Profile {
   updated_at: string;
 }
 
+export interface NavSnapshot {
+  user_id: string;
+  snapshot_date: string;
+  nav: number;
+  cash: number;
+  equity_market: number;
+  unrealized: number;
+  realized_cum: number;
+  created_at: string;
+}
+
 export interface Strategy {
   id: string;
   user_id: string;

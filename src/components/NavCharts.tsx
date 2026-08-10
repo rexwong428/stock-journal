@@ -3,7 +3,7 @@ import { Area, AreaChart, CartesianGrid, Line, LineChart, ResponsiveContainer, T
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { formatUsd } from "@/lib/format";
-import { dailyNavSeries } from "@/services/stats";
+import { dailyNavSeries, mergeNavSnapshots, type NavSnapshotLike } from "@/services/stats";
 import type { Trade } from "@/types/db";
 
 const axisTick = { fontSize: 11, fill: "hsl(var(--muted-foreground))" };
@@ -15,13 +15,23 @@ const tooltipStyle = {
   fontSize: 12,
 };
 
-/** NAV Change % + Cash charts (cost-basis dataNAV equivalent). */
-export function NavCharts({ trades, capital }: { trades: Trade[]; capital: number | null }) {
+/** NAV Change % + Cash charts: cost-basis reconstruction, overlaid with real
+ *  mark-to-market snapshots on the days the daily price job has run. */
+export function NavCharts({
+  trades,
+  capital,
+  snapshots = [],
+}: {
+  trades: Trade[];
+  capital: number | null;
+  snapshots?: NavSnapshotLike[];
+}) {
   const { t } = useLanguage();
-  const series = useMemo(
-    () => (capital && capital > 0 ? dailyNavSeries(trades, capital, new Date().toISOString().slice(0, 10)) : []),
-    [trades, capital],
-  );
+  const series = useMemo(() => {
+    if (!capital || capital <= 0) return [];
+    const base = dailyNavSeries(trades, capital, new Date().toISOString().slice(0, 10));
+    return mergeNavSnapshots(base, snapshots);
+  }, [trades, capital, snapshots]);
 
   if (series.length < 2) return null;
 

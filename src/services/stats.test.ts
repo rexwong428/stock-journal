@@ -5,6 +5,7 @@ import {
   cumulativePnlSeries,
   dailyNavSeries,
   deriveManualTradeFields,
+  mergeNavSnapshots,
   positionSize,
   quarterlyStats,
   tradeR,
@@ -195,6 +196,62 @@ describe("computeAccountOverview", () => {
     expect(o.equityCost).toBeCloseTo(-1000);
     expect(o.nav).toBeCloseTo(10000);
     expect(o.openWithoutStop).toBe(1);
+  });
+});
+
+describe("computeAccountOverview with prices (mark-to-market)", () => {
+  it("marks priced open positions to market and reports unrealized", () => {
+    const trades = [
+      makeTrade({
+        id: "open",
+        status: "open",
+        pnl: null,
+        exit_date: null,
+        exit_price: null,
+        symbol: "NVDA",
+        entry_price: 100,
+        quantity: 10,
+        risk_amount: 50,
+      }),
+    ];
+    const prices = new Map([["NVDA", 120]]);
+    const o = computeAccountOverview(trades, 10000, 3, 2026, prices);
+    expect(o.equityMarket).toBeCloseTo(1200);
+    expect(o.unrealized).toBeCloseTo(200);
+    expect(o.pricedOpenCount).toBe(1);
+    expect(o.navMarket).toBeCloseTo(10200); // cash 9000 + market 1200
+    expect(o.nav).toBeCloseTo(10000); // cost basis unchanged
+    expect(o.oneR).toBeCloseTo(306); // 1R follows market NAV
+  });
+
+  it("carries unpriced positions at cost", () => {
+    const trades = [
+      makeTrade({ id: "open", status: "open", pnl: null, exit_date: null, exit_price: null, symbol: "XYZ" }),
+    ];
+    const o = computeAccountOverview(trades, 10000, 3, 2026, new Map());
+    expect(o.pricedOpenCount).toBe(0);
+    expect(o.navMarket).toBeCloseTo(o.nav);
+    expect(o.unrealized).toBe(0);
+  });
+});
+
+describe("mergeNavSnapshots", () => {
+  it("overlays snapshot days and recomputes daily change", () => {
+    const base = [
+      { date: "2026-08-01", nav: 10000, navChangePct: 0, cash: 9000 },
+      { date: "2026-08-02", nav: 10000, navChangePct: 0, cash: 9000 },
+      { date: "2026-08-03", nav: 10000, navChangePct: 0, cash: 9000 },
+    ];
+    const merged = mergeNavSnapshots(base, [{ snapshot_date: "2026-08-02", nav: 10200, cash: 9000 }]);
+    expect(merged[1].nav).toBe(10200);
+    expect(merged[1].navChangePct).toBeCloseTo(0.02);
+    expect(merged[2].nav).toBe(10000);
+    expect(merged[2].navChangePct).toBeCloseTo((10000 - 10200) / 10200);
+  });
+
+  it("returns the base series untouched without snapshots", () => {
+    const base = [{ date: "2026-08-01", nav: 10000, navChangePct: 0, cash: 9000 }];
+    expect(mergeNavSnapshots(base, [])).toEqual(base);
   });
 });
 
