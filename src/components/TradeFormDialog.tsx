@@ -130,11 +130,15 @@ export function TradeFormDialog({
 
   useEffect(() => {
     if (open) {
-      setForm(trade ? fromTrade(trade) : EMPTY);
+      // With exactly one account, new trades attach to it by default —
+      // unassigned trades vanish from account-filtered views otherwise.
+      const defaults =
+        !trade && accounts.length === 1 ? { ...EMPTY, account_id: accounts[0].id } : EMPTY;
+      setForm(trade ? fromTrade(trade) : defaults);
       setErrors({});
       setNewStrategyMode(false);
     }
-  }, [open, trade]);
+  }, [open, trade, accounts]);
 
   const set = (key: keyof FormState) => (value: string) => setForm((f) => ({ ...f, [key]: value }));
 

@@ -313,11 +313,14 @@ export function dailyNavSeries(trades: Trade[], capital: number, todayIso: strin
   let shortProceeds = 0;
   let prevNav = capital;
 
-  let cursor = Date.UTC(
-    Number(firstDay.slice(0, 4)),
-    Number(firstDay.slice(5, 7)) - 1,
-    Number(firstDay.slice(8, 10)),
-  );
+  // Start one day BEFORE the first trade: a clean capital-only baseline, so
+  // even a single trading day draws a visible line.
+  let cursor =
+    Date.UTC(
+      Number(firstDay.slice(0, 4)),
+      Number(firstDay.slice(5, 7)) - 1,
+      Number(firstDay.slice(8, 10)),
+    ) - 86_400_000;
   const end = Date.UTC(
     Number(todayIso.slice(0, 4)),
     Number(todayIso.slice(5, 7)) - 1,

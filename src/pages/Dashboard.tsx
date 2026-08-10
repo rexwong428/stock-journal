@@ -58,9 +58,14 @@ export default function Dashboard() {
   const stats = useMemo(() => computeStats(trades), [trades]);
   const recent = trades.slice(0, 5);
   const currentYear = new Date().getFullYear();
-  // A specific account with its own starting capital gets a self-contained
-  // overview; otherwise the journal-level capital applies.
-  const capital = selectedAccount?.starting_capital ?? profile?.capital ?? null;
+  // Capital resolution: the selected account's own starting capital, then the
+  // journal-level capital, then the sum of per-account starting capitals — so
+  // users who only filled in account capital still get NAV/charts.
+  const accountsCapital = accounts.reduce((acc, a) => acc + (a.starting_capital ?? 0), 0);
+  const capital =
+    selectedAccount?.starting_capital ??
+    profile?.capital ??
+    (accountsCapital > 0 ? accountsCapital : null);
   const riskPct = profile?.risk_pct ?? 3;
 
   if (isLoading) {

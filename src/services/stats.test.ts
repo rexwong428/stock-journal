@@ -269,14 +269,16 @@ describe("dailyNavSeries", () => {
       }),
     ];
     const series = dailyNavSeries(trades, 10000, "2026-01-08");
-    expect(series).toHaveLength(4); // 01-05 … 01-08
+    expect(series).toHaveLength(5); // baseline 01-04 + 01-05 … 01-08
+    // Baseline day before the first trade: pure capital
+    expect(series[0]).toMatchObject({ date: "2026-01-04", nav: 10000, cash: 10000 });
     // Entry day: NAV unchanged, cash down by cost
-    expect(series[0]).toMatchObject({ date: "2026-01-05", nav: 10000, cash: 9000 });
-    expect(series[1].navChangePct).toBe(0);
+    expect(series[1]).toMatchObject({ date: "2026-01-05", nav: 10000, cash: 9000 });
+    expect(series[2].navChangePct).toBe(0);
     // Exit day: realized +98 lands, position cost released
-    expect(series[2]).toMatchObject({ date: "2026-01-07", nav: 10098, cash: 10098 });
-    expect(series[2].navChangePct).toBeCloseTo(98 / 10000);
-    expect(series[3].nav).toBe(10098);
+    expect(series[3]).toMatchObject({ date: "2026-01-07", nav: 10098, cash: 10098 });
+    expect(series[3].navChangePct).toBeCloseTo(98 / 10000);
+    expect(series[4].nav).toBe(10098);
   });
 
   it("returns empty without capital or trades", () => {
