@@ -16,7 +16,11 @@ type Filter = "all" | "open" | "closed";
 export default function Trades() {
   const { t } = useLanguage();
   const { data: trades = [], isLoading } = useTrades();
-  const [filter, setFilter] = useState<Filter>("all");
+  // Default tab: open positions when any exist, otherwise everything.
+  // A manual tab choice (non-null) always wins.
+  const [filter, setFilter] = useState<Filter | null>(null);
+  const hasOpen = useMemo(() => trades.some((tr) => tr.status === "open"), [trades]);
+  const effectiveFilter: Filter = filter ?? (hasOpen ? "open" : "all");
   const [search, setSearch] = useState("");
   const [editing, setEditing] = useState<Trade | null>(null);
   const [formOpen, setFormOpen] = useState(false);
@@ -24,11 +28,11 @@ export default function Trades() {
   const filtered = useMemo(() => {
     const q = search.trim().toUpperCase();
     return trades.filter((trade) => {
-      if (filter !== "all" && trade.status !== filter) return false;
+      if (effectiveFilter !== "all" && trade.status !== effectiveFilter) return false;
       if (q && !trade.symbol.toUpperCase().includes(q)) return false;
       return true;
     });
-  }, [trades, filter, search]);
+  }, [trades, effectiveFilter, search]);
 
   return (
     <div className="space-y-4">
@@ -47,7 +51,7 @@ export default function Trades() {
       </div>
 
       <div className="flex flex-wrap items-center gap-3">
-        <Tabs value={filter} onValueChange={(v) => setFilter(v as Filter)}>
+        <Tabs value={effectiveFilter} onValueChange={(v) => setFilter(v as Filter)}>
           <TabsList>
             <TabsTrigger value="all">{t("trades.all")}</TabsTrigger>
             <TabsTrigger value="open">{t("trades.open")}</TabsTrigger>

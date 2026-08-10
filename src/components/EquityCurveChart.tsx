@@ -10,14 +10,17 @@ export function EquityCurveChart({ trades }: { trades: Trade[] }) {
   const { t } = useLanguage();
   const series = useMemo(() => cumulativePnlSeries(trades), [trades]);
 
-  if (series.length < 2) return null;
-
   return (
     <Card>
       <CardHeader className="pb-2">
         <CardTitle className="text-sm font-medium text-muted-foreground">{t("dash.cumulativePnl")}</CardTitle>
       </CardHeader>
       <CardContent className="h-64">
+        {series.length === 0 ? (
+          <div className="flex h-full items-center justify-center rounded-md border border-dashed border-border text-sm text-muted-foreground">
+            {t("charts.noData")}
+          </div>
+        ) : (
         <ResponsiveContainer width="100%" height="100%">
           <AreaChart data={series} margin={{ top: 4, right: 8, bottom: 0, left: 0 }}>
             <defs>
@@ -55,6 +58,7 @@ export function EquityCurveChart({ trades }: { trades: Trade[] }) {
             <Area type="monotone" dataKey="cumPnl" stroke="hsl(var(--primary))" strokeWidth={2} fill="url(#pnlFill)" />
           </AreaChart>
         </ResponsiveContainer>
+        )}
       </CardContent>
     </Card>
   );

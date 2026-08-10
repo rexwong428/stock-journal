@@ -120,6 +120,7 @@ export const translations = {
   // Charts
   "charts.navChange": { en: "NAV Change %", zh: "NAV 變化 %" },
   "charts.cash": { en: "Cash", zh: "現金" },
+  "charts.noData": { en: "No data yet", zh: "暫無數據" },
 
   // Strategies
   "strategy.title": { en: "Strategies", zh: "策略" },

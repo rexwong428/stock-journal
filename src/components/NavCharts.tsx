@@ -33,7 +33,12 @@ export function NavCharts({
     return mergeNavSnapshots(base, snapshots);
   }, [trades, capital, snapshots]);
 
-  if (series.length < 2) return null;
+  const empty = series.length === 0;
+  const emptyState = (
+    <div className="flex h-full items-center justify-center rounded-md border border-dashed border-border text-sm text-muted-foreground">
+      {t("charts.noData")}
+    </div>
+  );
 
   return (
     <div className="grid gap-4 lg:grid-cols-2">
@@ -42,6 +47,9 @@ export function NavCharts({
           <CardTitle className="text-sm font-medium text-muted-foreground">{t("charts.navChange")}</CardTitle>
         </CardHeader>
         <CardContent className="h-56">
+          {empty ? (
+            emptyState
+          ) : (
           <ResponsiveContainer width="100%" height="100%">
             <LineChart data={series} margin={{ top: 4, right: 8, bottom: 0, left: 0 }}>
               <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
@@ -61,6 +69,7 @@ export function NavCharts({
               <Line type="linear" dataKey="navChangePct" stroke="hsl(var(--primary))" strokeWidth={1.5} dot={false} />
             </LineChart>
           </ResponsiveContainer>
+          )}
         </CardContent>
       </Card>
 
@@ -69,6 +78,9 @@ export function NavCharts({
           <CardTitle className="text-sm font-medium text-muted-foreground">{t("charts.cash")}</CardTitle>
         </CardHeader>
         <CardContent className="h-56">
+          {empty ? (
+            emptyState
+          ) : (
           <ResponsiveContainer width="100%" height="100%">
             <AreaChart data={series} margin={{ top: 4, right: 8, bottom: 0, left: 0 }}>
               <defs>
@@ -104,6 +116,7 @@ export function NavCharts({
               />
             </AreaChart>
           </ResponsiveContainer>
+          )}
         </CardContent>
       </Card>
     </div>
