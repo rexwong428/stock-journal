@@ -60,8 +60,11 @@ async function fetchDailyCloses(
   alphaVantageKey: string | undefined,
 ): Promise<Map<string, number> | { error: string }> {
   if (alphaVantageKey) {
+    // outputsize=compact (the default): last ~100 trading days — the free
+    // tier's limit since AV premium-gated outputsize=full. Backfill therefore
+    // reaches ~4-5 months back, which covers any recently opened position.
     const resp = await fetch(
-      `https://www.alphavantage.co/query?function=TIME_SERIES_DAILY&symbol=${encodeURIComponent(symbol)}&outputsize=full&apikey=${encodeURIComponent(alphaVantageKey)}`,
+      `https://www.alphavantage.co/query?function=TIME_SERIES_DAILY&symbol=${encodeURIComponent(symbol)}&apikey=${encodeURIComponent(alphaVantageKey)}`,
     );
     if (!resp.ok) return { error: `alphavantage HTTP ${resp.status}` };
     const data = await resp.json();
