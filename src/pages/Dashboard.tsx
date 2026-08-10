@@ -160,12 +160,12 @@ export default function Dashboard() {
       </div>
 
       <EquityCurveChart trades={trades} />
-      {/* Snapshots are journal-wide (all accounts); account-filtered views
-          fall back to the cost-basis reconstruction. */}
+      {/* Snapshots are journal-wide: apply them whenever the current view
+          covers every trade (all-accounts, or a filter that spans them all). */}
       <NavCharts
         trades={trades}
         capital={capital}
-        snapshots={effectiveAccountId === "all" ? snapshots : []}
+        snapshots={trades.length === allTrades.length ? snapshots : []}
       />
 
       <QuarterlyPerformance trades={trades} currentYear={currentYear} />

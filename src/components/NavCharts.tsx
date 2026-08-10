@@ -59,6 +59,7 @@ export function NavCharts({
                 tickLine={false}
                 axisLine={false}
                 width={56}
+                domain={["auto", "auto"]}
                 tickFormatter={(v: number) => `${(v * 100).toFixed(2)}%`}
               />
               <Tooltip
