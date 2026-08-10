@@ -47,6 +47,12 @@ coexist with EliteRewards' 543xx stack.
 
 ## Deploy
 
-No deploy pipeline yet. Nothing is live; there is no prod to protect — but
-once a UAT CloudFront distribution exists, mirror EliteRewards' rule: UAT
-free, prod only with Rex's explicit confirmation.
+**UAT** (pre-approved, deploy freely): `bash scripts/deploy-uat.sh` →
+https://d2lrjywrzled5u.cloudfront.net (S3 bucket `stock-journal-uat-x7k9m`
++ CloudFront `E21ALPLFQ9NOEP`, ap-northeast-1, private bucket behind OAC,
+SPA 403/404→index.html rewrites). `VITE_*` values are baked at build time
+from `.env` — the script builds against the cloud Supabase project.
+
+No prod yet. When prod exists, mirror EliteRewards' rule: UAT free, prod
+only with Rex's explicit confirmation, and every prod deploy mirrored to
+UAT.
