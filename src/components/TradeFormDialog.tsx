@@ -25,11 +25,15 @@ import { SECTORS, sectorLabel } from "@/lib/sectors";
 import { deriveManualTradeFields } from "@/services/stats";
 import { useAccounts } from "@/hooks/useAccounts";
 import { useDeleteTrade, useSaveTrade, useTrades } from "@/hooks/useTrades";
-import type { Trade, TradeDirection, TradeInsert } from "@/types/db";
+import type { AssetClass, Trade, TradeDirection, TradeInsert } from "@/types/db";
+
+const ASSET_CLASSES: AssetClass[] = ["stock", "etf", "option", "futures", "forex", "crypto"];
 
 interface FormState {
   account_id: string;
   symbol: string;
+  asset_class: AssetClass;
+  multiplier: string;
   direction: TradeDirection;
   strategy: string;
   sector: string;
@@ -48,6 +52,8 @@ interface FormState {
 const EMPTY: FormState = {
   account_id: "",
   symbol: "",
+  asset_class: "stock",
+  multiplier: "1",
   direction: "long",
   strategy: "",
   sector: "",
@@ -67,6 +73,8 @@ function fromTrade(trade: Trade): FormState {
   return {
     account_id: trade.account_id ?? "",
     symbol: trade.symbol,
+    asset_class: trade.asset_class ?? "stock",
+    multiplier: String(trade.multiplier ?? 1),
     direction: trade.direction,
     strategy: trade.strategy ?? "",
     sector: trade.sector ?? "",
@@ -133,6 +141,7 @@ export function TradeFormDialog({
     const stop = parseNumber(form.initial_stop);
     const exit = parseNumber(form.exit_price);
     const commission = parseNumber(form.commission) ?? 0;
+    const mult = parseNumber(form.multiplier);
     if (entry === null || Number.isNaN(entry) || qty === null || Number.isNaN(qty)) return null;
     const derived = deriveManualTradeFields({
       direction: form.direction,
@@ -142,6 +151,7 @@ export function TradeFormDialog({
       exit_date: form.exit_date || null,
       exit_price: exit !== null && !Number.isNaN(exit) ? exit : null,
       commission: Number.isNaN(commission) ? 0 : commission,
+      multiplier: mult !== null && !Number.isNaN(mult) && mult > 0 ? mult : 1,
     });
     const r = derived.pnl !== null && derived.risk_amount ? derived.pnl / derived.risk_amount : null;
     return { ...derived, r };
@@ -170,7 +180,7 @@ export function TradeFormDialog({
       const stop = parseNumber(form.initial_stop);
       const risk_amount =
         stop !== null
-          ? Math.round(Math.abs(trade.entry_price - stop) * trade.quantity * 100) / 100
+          ? Math.round(Math.abs(trade.entry_price - stop) * trade.quantity * (trade.multiplier ?? 1) * 100) / 100
           : null;
       return {
         strategy: form.strategy.trim() || null,
@@ -198,6 +208,8 @@ export function TradeFormDialog({
     if (exitPrice !== null && (Number.isNaN(exitPrice) || exitPrice <= 0)) next.exit_price = invalid;
     const commissionValue = parseNumber(form.commission);
     if (commissionValue !== null && (Number.isNaN(commissionValue) || commissionValue < 0)) next.commission = invalid;
+    const multiplierValue = parseNumber(form.multiplier);
+    if (multiplierValue === null || Number.isNaN(multiplierValue) || multiplierValue <= 0) next.multiplier = invalid;
 
     const hasExitDate = form.exit_date !== "";
     const hasExitPrice = exitPrice !== null && !Number.isNaN(exitPrice) && exitPrice > 0;
@@ -221,11 +233,14 @@ export function TradeFormDialog({
       exit_date: hasExitDate ? form.exit_date : null,
       exit_price: hasExitPrice ? exitPrice : null,
       commission,
+      multiplier: multiplierValue as number,
     });
 
     return {
       account_id: form.account_id || null,
       symbol: form.symbol.trim().toUpperCase(),
+      asset_class: form.asset_class,
+      multiplier: multiplierValue as number,
       direction: form.direction,
       status: derived.status,
       strategy: form.strategy.trim() || null,
@@ -339,6 +354,48 @@ export function TradeFormDialog({
                 </SelectContent>
               </Select>
             </div>
+
+            <div className="space-y-1">
+              <Label className="text-xs">{t("trade.assetClass")}</Label>
+              <Select
+                value={form.asset_class}
+                onValueChange={(v) => {
+                  const assetClass = v as AssetClass;
+                  setForm((f) => ({
+                    ...f,
+                    asset_class: assetClass,
+                    // Options default to the standard 100-share contract;
+                    // futures point values vary, so leave those to the user.
+                    multiplier:
+                      assetClass === "option"
+                        ? f.multiplier === "1" || f.multiplier === ""
+                          ? "100"
+                          : f.multiplier
+                        : assetClass === "futures"
+                          ? f.multiplier
+                          : "1",
+                  }));
+                }}
+                disabled={isSynced}
+              >
+                <SelectTrigger className="h-9">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {ASSET_CLASSES.map((ac) => (
+                    <SelectItem key={ac} value={ac}>
+                      {t(`assetClass.${ac}` as const)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            {form.asset_class === "option" || form.asset_class === "futures" ? (
+              field("multiplier", t("trade.multiplier"), { type: "number", step: "1", disabled: isSynced })
+            ) : (
+              <div />
+            )}
+            <div />
 
             {field("entry_date", t("trade.entryDate"), { type: "date", disabled: isSynced })}
             {field("entry_price", t("trade.entryPrice"), { type: "number", step: "0.01", disabled: isSynced })}

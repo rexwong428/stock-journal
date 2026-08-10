@@ -191,6 +191,7 @@ export interface BuiltTrade {
   importKey: string;
   symbol: string;
   currency: string;
+  multiplier: number;
   direction: "long" | "short";
   status: "open" | "closed";
   entryDate: string; // YYYY-MM-DD (ET calendar date of first fill)
@@ -255,6 +256,7 @@ function finalize(roundState: Round, closed: boolean): BuiltTrade {
     importKey: roundState.importKey,
     symbol: roundState.symbol,
     currency: roundState.currency,
+    multiplier: roundState.multiplier,
     direction: roundState.direction,
     status: closed ? "closed" : "open",
     entryDate: etDateOf(roundState.firstEntryAt),

@@ -202,6 +202,8 @@ async function processStatement(service: SupabaseClient, conn: ConnRow, xml: str
     source: "ib_flex",
     import_key: t.importKey,
     symbol: t.symbol,
+    asset_class: "stock",
+    multiplier: t.multiplier,
     direction: t.direction,
     status: t.status,
     currency: t.currency,

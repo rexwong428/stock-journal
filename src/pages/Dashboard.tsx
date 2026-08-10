@@ -7,6 +7,8 @@ import { StatCard } from "@/components/StatCard";
 import { TradesTable } from "@/components/TradesTable";
 import { TradeFormDialog } from "@/components/TradeFormDialog";
 import { AccountOverview } from "@/components/AccountOverview";
+import { EquityCurveChart } from "@/components/EquityCurveChart";
+import { NavCharts } from "@/components/NavCharts";
 import { QuarterlyPerformance } from "@/components/QuarterlyPerformance";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { formatNumber, formatPercent, formatUsd } from "@/lib/format";
@@ -83,6 +85,9 @@ export default function Dashboard() {
         />
         <StatCard label={t("dash.profitFactor")} value={formatNumber(stats.profitFactor)} />
       </div>
+
+      <EquityCurveChart trades={trades} />
+      <NavCharts trades={trades} capital={capital} />
 
       <QuarterlyPerformance trades={trades} currentYear={currentYear} />
 

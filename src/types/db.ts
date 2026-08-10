@@ -5,6 +5,7 @@ export type Broker = "manual" | "ibkr";
 export type TradeDirection = "long" | "short";
 export type TradeStatus = "open" | "closed";
 export type TradeSource = "manual" | "ib_flex";
+export type AssetClass = "stock" | "etf" | "option" | "futures" | "forex" | "crypto";
 
 export interface Profile {
   id: string;
@@ -66,6 +67,8 @@ export interface Trade {
   source: TradeSource;
   import_key: string | null;
   symbol: string;
+  asset_class: AssetClass;
+  multiplier: number;
   direction: TradeDirection;
   status: TradeStatus;
   strategy: string | null;
@@ -93,6 +96,8 @@ export interface TradeInsert {
   source?: TradeSource;
   import_key?: string | null;
   symbol: string;
+  asset_class?: AssetClass;
+  multiplier?: number;
   direction: TradeDirection;
   status: TradeStatus;
   strategy?: string | null;

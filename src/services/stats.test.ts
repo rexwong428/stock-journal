@@ -20,6 +20,8 @@ function makeTrade(partial: Partial<Trade>): Trade {
     source: "manual",
     import_key: null,
     symbol: "AAPL",
+    asset_class: "stock",
+    multiplier: 1,
     direction: "long",
     status: "closed",
     strategy: null,
@@ -291,5 +293,21 @@ describe("deriveManualTradeFields", () => {
     });
     expect(d.risk_amount).toBeCloseTo(50);
     expect(d.pnl).toBeCloseTo(98);
+  });
+
+  it("applies the contract multiplier for options", () => {
+    // 1 contract bought at 2.50, sold at 3.00, ×100 shares/contract
+    const d = deriveManualTradeFields({
+      direction: "long",
+      entry_price: 2.5,
+      quantity: 1,
+      initial_stop: 2,
+      exit_date: "2026-08-08",
+      exit_price: 3,
+      commission: 0.65,
+      multiplier: 100,
+    });
+    expect(d.risk_amount).toBeCloseTo(50);
+    expect(d.pnl).toBeCloseTo(49.35);
   });
 });

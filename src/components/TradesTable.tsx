@@ -36,6 +36,7 @@ export function TradesTable({
         <TableHeader>
           <TableRow>
             <TableHead>{t("trade.symbol")}</TableHead>
+            {full && <TableHead>{t("trade.assetClass")}</TableHead>}
             {full && <TableHead>{t("trade.strategy")}</TableHead>}
             <TableHead>{t("trade.status")}</TableHead>
             <TableHead>{t("trade.entryDate")}</TableHead>
@@ -69,7 +70,7 @@ export function TradesTable({
           {trades.map((trade) => {
             const r = tradeR(trade);
             const days = daysBetween(trade.entry_date, trade.exit_date);
-            const entryCost = trade.entry_price * trade.quantity;
+            const entryCost = trade.entry_price * trade.quantity * (trade.multiplier ?? 1);
             const riskPct = trade.risk_amount !== null && entryCost > 0 ? trade.risk_amount / entryCost : null;
             const pnlPct = trade.pnl !== null && entryCost > 0 ? trade.pnl / entryCost : null;
             return (
@@ -94,6 +95,11 @@ export function TradesTable({
                     </Badge>
                   </div>
                 </TableCell>
+                {full && (
+                  <TableCell className="whitespace-nowrap text-muted-foreground">
+                    {t(`assetClass.${trade.asset_class ?? "stock"}` as const)}
+                  </TableCell>
+                )}
                 {full && (
                   <TableCell className="max-w-[140px] truncate text-muted-foreground">
                     {trade.strategy ?? "—"}

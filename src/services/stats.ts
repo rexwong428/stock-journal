@@ -150,12 +150,9 @@ export function computeAccountOverview(trades: Trade[], capital: number, riskPct
     .filter((t) => t.exit_date?.startsWith(String(year)))
     .reduce((acc, t) => acc + (t.pnl as number), 0);
 
-  const openLongCost = open
-    .filter((t) => t.direction === "long")
-    .reduce((acc, t) => acc + t.entry_price * t.quantity, 0);
-  const openShortProceeds = open
-    .filter((t) => t.direction === "short")
-    .reduce((acc, t) => acc + t.entry_price * t.quantity, 0);
+  const notional = (t: Trade) => t.entry_price * t.quantity * (t.multiplier ?? 1);
+  const openLongCost = open.filter((t) => t.direction === "long").reduce((acc, t) => acc + notional(t), 0);
+  const openShortProceeds = open.filter((t) => t.direction === "short").reduce((acc, t) => acc + notional(t), 0);
 
   const equityCost = openLongCost - openShortProceeds;
   const cash = capital + realizedAll - openLongCost + openShortProceeds;
@@ -240,7 +237,7 @@ export function dailyNavSeries(trades: Trade[], capital: number, todayIso: strin
   for (const t of relevant) {
     const entry = t.entry_date.slice(0, 10);
     if (entry < firstDay) firstDay = entry;
-    const cost = t.entry_price * t.quantity;
+    const cost = t.entry_price * t.quantity * (t.multiplier ?? 1);
     if (t.direction === "long") add(longCostDelta, entry, cost);
     else add(shortProceedsDelta, entry, cost);
     if (t.status === "closed" && t.exit_date) {
@@ -303,7 +300,8 @@ export function cumulativePnlSeries(trades: Trade[]): EquityPoint[] {
   });
 }
 
-/** Compute risk_amount / pnl / status for a manual trade before saving. */
+/** Compute risk_amount / pnl / status for a manual trade before saving.
+ *  multiplier: contract size (options 100, futures point value; 1 otherwise). */
 export function deriveManualTradeFields(input: {
   direction: "long" | "short";
   entry_price: number;
@@ -312,15 +310,17 @@ export function deriveManualTradeFields(input: {
   exit_date: string | null;
   exit_price: number | null;
   commission: number;
+  multiplier?: number;
 }): { status: "open" | "closed"; risk_amount: number | null; pnl: number | null } {
   const dir = input.direction === "long" ? 1 : -1;
+  const mult = input.multiplier && input.multiplier > 0 ? input.multiplier : 1;
   const risk_amount =
     input.initial_stop !== null && input.initial_stop > 0
-      ? Math.round(Math.abs(input.entry_price - input.initial_stop) * input.quantity * 100) / 100
+      ? Math.round(Math.abs(input.entry_price - input.initial_stop) * input.quantity * mult * 100) / 100
       : null;
   const isClosed = input.exit_date !== null && input.exit_price !== null;
   const pnl = isClosed
-    ? Math.round(((input.exit_price as number) - input.entry_price) * dir * input.quantity * 100) / 100 -
+    ? Math.round(((input.exit_price as number) - input.entry_price) * dir * input.quantity * mult * 100) / 100 -
       input.commission
     : null;
   return {
