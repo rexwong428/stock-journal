@@ -35,6 +35,7 @@ export default function Settings() {
 
   const [newAccountName, setNewAccountName] = useState("");
   const [newAccountBroker, setNewAccountBroker] = useState<Broker>("manual");
+  const [newAccountCapital, setNewAccountCapital] = useState("");
   const [capital, setCapital] = useState("");
   const [riskPct, setRiskPct] = useState("");
 
@@ -60,10 +61,17 @@ export default function Settings() {
 
   const onAddAccount = async () => {
     if (!newAccountName.trim()) return;
+    const capitalNum = newAccountCapital.trim() === "" ? null : Number(newAccountCapital);
+    if (capitalNum !== null && (!Number.isFinite(capitalNum) || capitalNum <= 0)) return;
     try {
-      await addAccount.mutateAsync({ name: newAccountName.trim(), broker: newAccountBroker });
+      await addAccount.mutateAsync({
+        name: newAccountName.trim(),
+        broker: newAccountBroker,
+        startingCapital: capitalNum,
+      });
       toast.success(t("settings.accountAdded"));
       setNewAccountName("");
+      setNewAccountCapital("");
     } catch {
       toast.error(t("common.error"));
     }
@@ -187,6 +195,16 @@ export default function Settings() {
                   <SelectItem value="ibkr">{t("settings.brokerIbkr")}</SelectItem>
                 </SelectContent>
               </Select>
+            </div>
+            <div className="space-y-1">
+              <Label className="text-xs">{t("settings.startingCapital")}</Label>
+              <Input
+                type="number"
+                step="100"
+                className="h-9 w-40"
+                value={newAccountCapital}
+                onChange={(e) => setNewAccountCapital(e.target.value)}
+              />
             </div>
             <Button size="sm" onClick={onAddAccount} disabled={addAccount.isPending || !newAccountName.trim()}>
               {t("settings.addAccount")}

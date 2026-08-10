@@ -37,6 +37,7 @@ export const translations = {
 
   // Dashboard
   "dash.title": { en: "Dashboard", zh: "總覽" },
+  "dash.allAccounts": { en: "All accounts", zh: "全部帳戶" },
   "dash.trades": { en: "Closed trades", zh: "已平倉交易" },
   "dash.openTrades": { en: "Open positions", zh: "持倉中" },
   "dash.winRate": { en: "Win rate", zh: "勝率" },
@@ -218,6 +219,7 @@ export const translations = {
   "settings.saved": { en: "Settings saved", zh: "設定已儲存" },
   "settings.accounts": { en: "Trading accounts", zh: "交易帳戶" },
   "settings.accountName": { en: "Account name", zh: "帳戶名稱" },
+  "settings.startingCapital": { en: "Starting capital (optional)", zh: "起始本金（選填）" },
   "settings.broker": { en: "Broker", zh: "券商" },
   "settings.brokerManual": { en: "Manual", zh: "手動記錄" },
   "settings.brokerIbkr": { en: "Interactive Brokers", zh: "Interactive Brokers" },

@@ -10,24 +10,51 @@ import { AccountOverview } from "@/components/AccountOverview";
 import { EquityCurveChart } from "@/components/EquityCurveChart";
 import { NavCharts } from "@/components/NavCharts";
 import { QuarterlyPerformance } from "@/components/QuarterlyPerformance";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { formatNumber, formatPercent, formatUsd } from "@/lib/format";
 import { computeStats } from "@/services/stats";
+import { useAccounts } from "@/hooks/useAccounts";
 import { useTrades } from "@/hooks/useTrades";
 import { useProfile } from "@/hooks/useProfile";
 import type { Trade } from "@/types/db";
 
+const ACCOUNT_FILTER_KEY = "stock-journal-dashboard-account";
+
 export default function Dashboard() {
   const { t } = useLanguage();
-  const { data: trades = [], isLoading } = useTrades();
+  const { data: allTrades = [], isLoading } = useTrades();
+  const { data: accounts = [] } = useAccounts();
   const { data: profile } = useProfile();
   const [editing, setEditing] = useState<Trade | null>(null);
   const [formOpen, setFormOpen] = useState(false);
+  const [accountId, setAccountId] = useState<string>(() => localStorage.getItem(ACCOUNT_FILTER_KEY) ?? "all");
+
+  const selectAccount = (id: string) => {
+    setAccountId(id);
+    localStorage.setItem(ACCOUNT_FILTER_KEY, id);
+  };
+
+  const selectedAccount = accounts.find((a) => a.id === accountId) ?? null;
+  // A stale persisted id (deleted account) falls back to "all".
+  const effectiveAccountId = accountId !== "all" && accounts.length > 0 && !selectedAccount ? "all" : accountId;
+  const trades = useMemo(
+    () => (effectiveAccountId === "all" ? allTrades : allTrades.filter((tr) => tr.account_id === effectiveAccountId)),
+    [allTrades, effectiveAccountId],
+  );
 
   const stats = useMemo(() => computeStats(trades), [trades]);
   const recent = trades.slice(0, 5);
   const currentYear = new Date().getFullYear();
-  const capital = profile?.capital ?? null;
+  // A specific account with its own starting capital gets a self-contained
+  // overview; otherwise the journal-level capital applies.
+  const capital = selectedAccount?.starting_capital ?? profile?.capital ?? null;
   const riskPct = profile?.risk_pct ?? 3;
 
   if (isLoading) {
@@ -42,8 +69,25 @@ export default function Dashboard() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <h1 className="text-xl font-bold">{t("dash.title")}</h1>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <h1 className="text-xl font-bold">{t("dash.title")}</h1>
+          {accounts.length > 0 && (
+            <Select value={effectiveAccountId} onValueChange={selectAccount}>
+              <SelectTrigger className="h-9 w-44">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">{t("dash.allAccounts")}</SelectItem>
+                {accounts.map((account) => (
+                  <SelectItem key={account.id} value={account.id}>
+                    {account.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          )}
+        </div>
         <Button
           size="sm"
           onClick={() => {

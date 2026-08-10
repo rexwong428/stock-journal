@@ -23,12 +23,13 @@ export function useAddAccount() {
   const { user } = useAuth();
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (input: { name: string; broker: Broker }) => {
+    mutationFn: async (input: { name: string; broker: Broker; startingCapital?: number | null }) => {
       if (!user) throw new Error("not signed in");
       const { error } = await supabase.from("trading_accounts").insert({
         user_id: user.id,
         name: input.name,
         broker: input.broker,
+        starting_capital: input.startingCapital ?? null,
       });
       if (error) throw error;
     },
