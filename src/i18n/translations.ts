@@ -13,6 +13,7 @@ export const translations = {
   // Nav / layout
   "nav.dashboard": { en: "Dashboard", zh: "總覽" },
   "nav.trades": { en: "Records", zh: "記錄" },
+  "nav.strategies": { en: "Strategies", zh: "策略" },
   "nav.tools": { en: "Tools", zh: "工具" },
   "nav.settings": { en: "Settings", zh: "設定" },
   "nav.signOut": { en: "Sign out", zh: "登出" },
@@ -93,9 +94,54 @@ export const translations = {
   "sizing.cost": { en: "Cost", zh: "成本" },
   "sizing.ofCapital": { en: "of capital", zh: "佔本金" },
 
+  // Kelly criterion
+  "kelly.title": { en: "Kelly Criterion", zh: "凱利公式（Kelly）" },
+  "kelly.winRate": { en: "Win rate %", zh: "勝率 %" },
+  "kelly.rr": { en: "RR (avg win ÷ avg loss)", zh: "盈虧比（平均盈利 ÷ 平均虧損）" },
+  "kelly.fraction": { en: "Fractional %", zh: "折扣比例 %" },
+  "kelly.position": { en: "Full Kelly position", zh: "全 Kelly 倉位" },
+  "kelly.fractionalPosition": { en: "Fractional position", zh: "折扣後倉位" },
+  "kelly.amount": { en: "≈ position size (× NAV)", zh: "≈ 倉位金額（× NAV）" },
+  "kelly.negativeEdge": {
+    en: "Negative edge — this win rate / RR combination has no positive expectancy",
+    zh: "負期望值——此勝率與盈虧比組合不具正期望" ,
+  },
+  "kelly.actualHint": { en: "Your actual stats", zh: "你的實際數據" },
+
   // Charts
   "charts.navChange": { en: "NAV Change %", zh: "NAV 變化 %" },
   "charts.cash": { en: "Cash", zh: "現金" },
+
+  // Strategies
+  "strategy.title": { en: "Strategies", zh: "策略" },
+  "strategy.new": { en: "New strategy", zh: "新增策略" },
+  "strategy.name": { en: "Name", zh: "名稱" },
+  "strategy.color": { en: "Color", zh: "顏色" },
+  "strategy.create": { en: "Create", zh: "建立" },
+  "strategy.empty": { en: "No strategies yet — create your first one.", zh: "尚未有策略——建立第一個策略。" },
+  "strategy.noTrades": { en: "No trades yet", zh: "未有交易" },
+  "strategy.notFound": { en: "Strategy not found", zh: "找不到此策略" },
+  "strategy.performance": { en: "Performance Score", zh: "表現評分" },
+  "strategy.notes": { en: "Strategy notes", zh: "策略筆記" },
+  "strategy.notesPlaceholder": {
+    en: "Entry checklist, rules, review notes…",
+    zh: "入場清單、規則、覆盤筆記…",
+  },
+  "strategy.delete": { en: "Delete strategy", zh: "刪除策略" },
+  "strategy.deleteConfirm": {
+    en: "Delete this strategy? Trades keep the strategy name as a label.",
+    zh: "確定刪除此策略？已記錄的交易仍會保留策略名稱。",
+  },
+  "strategy.saved": { en: "Strategy saved", zh: "策略已儲存" },
+  "strategy.trades": { en: "Trades", zh: "交易數" },
+  "strategy.wl": { en: "W / L", zh: "勝 / 負" },
+  "strategy.winRate": { en: "Win Rate", zh: "勝率" },
+  "strategy.profitFactor": { en: "Profit Factor", zh: "獲利因子" },
+  "strategy.avgWinLoss": { en: "Avg W/L", zh: "平均盈虧比" },
+  "strategy.maxDrawdown": { en: "Max Drawdown", zh: "最大回撤" },
+  "strategy.recoveryFactor": { en: "Recovery Factor", zh: "回本因子" },
+  "strategy.consistency": { en: "Consistency", zh: "一致性" },
+  "strategy.totalPnl": { en: "Total P&L", zh: "總損益" },
 
   // Trades
   "trades.title": { en: "Records", zh: "記錄" },

@@ -24,6 +24,7 @@ import { formatR, formatUsd } from "@/lib/format";
 import { SECTORS, sectorLabel } from "@/lib/sectors";
 import { deriveManualTradeFields } from "@/services/stats";
 import { useAccounts } from "@/hooks/useAccounts";
+import { useEnsureStrategy, useStrategies } from "@/hooks/useStrategies";
 import { useDeleteTrade, useSaveTrade, useTrades } from "@/hooks/useTrades";
 import type { AssetClass, Trade, TradeDirection, TradeInsert } from "@/types/db";
 
@@ -109,6 +110,8 @@ export function TradeFormDialog({
   const { t, langPick } = useLanguage();
   const { data: accounts = [] } = useAccounts();
   const { data: allTrades = [] } = useTrades();
+  const { data: strategies = [] } = useStrategies();
+  const ensureStrategy = useEnsureStrategy();
   const saveTrade = useSaveTrade();
   const deleteTrade = useDeleteTrade();
   const [form, setForm] = useState<FormState>(EMPTY);
@@ -116,14 +119,14 @@ export function TradeFormDialog({
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [newStrategyMode, setNewStrategyMode] = useState(false);
 
-  // Dropdown options: every strategy the user has used before (plus the
-  // current trade's value so editing old data never loses it).
+  // Dropdown options: the managed strategy list (Strategy tab) plus any
+  // legacy names still on trades, so editing old data never loses them.
   const strategyOptions = useMemo(() => {
-    const set = new Set<string>();
+    const set = new Set<string>(strategies.map((s) => s.name));
     for (const tr of allTrades) if (tr.strategy) set.add(tr.strategy);
     if (trade?.strategy) set.add(trade.strategy);
     return [...set].sort((a, b) => a.localeCompare(b));
-  }, [allTrades, trade]);
+  }, [strategies, allTrades, trade]);
 
   useEffect(() => {
     if (open) {
@@ -265,6 +268,11 @@ export function TradeFormDialog({
     if (!values) return;
     try {
       await saveTrade.mutateAsync({ id: trade?.id, values });
+      // A strategy minted inline joins the managed list on the Strategy tab.
+      const strategyName = form.strategy.trim();
+      if (strategyName && !strategies.some((s) => s.name === strategyName)) {
+        ensureStrategy.mutate(strategyName);
+      }
       toast.success(t("trades.saved"));
       onOpenChange(false);
     } catch {

@@ -18,6 +18,16 @@ export interface Profile {
   updated_at: string;
 }
 
+export interface Strategy {
+  id: string;
+  user_id: string;
+  name: string;
+  color: string;
+  notes: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
 export interface TradingAccount {
   id: string;
   user_id: string;

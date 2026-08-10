@@ -1,9 +1,11 @@
+import { useMemo } from "react";
 import { toast } from "sonner";
+import { KellyCalculator } from "@/components/KellyCalculator";
 import { PositionSizeCalculator } from "@/components/PositionSizeCalculator";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useProfile, useUpdateProfile } from "@/hooks/useProfile";
 import { useTrades } from "@/hooks/useTrades";
-import { computeAccountOverview } from "@/services/stats";
+import { computeAccountOverview, computeStats } from "@/services/stats";
 
 export default function Tools() {
   const { t } = useLanguage();
@@ -17,6 +19,7 @@ export default function Tools() {
     capital && capital > 0
       ? computeAccountOverview(trades, capital, riskPct, new Date().getFullYear()).nav
       : null;
+  const stats = useMemo(() => (trades.length ? computeStats(trades) : null), [trades]);
 
   const onSaveRiskPct = async (pct: number) => {
     try {
@@ -32,6 +35,7 @@ export default function Tools() {
       <h1 className="text-xl font-bold">{t("nav.tools")}</h1>
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <PositionSizeCalculator nav={nav} capital={capital} riskPct={riskPct} onSaveRiskPct={onSaveRiskPct} />
+        <KellyCalculator nav={nav} stats={stats} />
       </div>
     </div>
   );
