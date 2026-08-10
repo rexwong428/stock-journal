@@ -1,0 +1,355 @@
+import { useEffect, useMemo, useState } from "react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
+import { ConfirmDialog } from "@/components/ConfirmDialog";
+import { useLanguage } from "@/contexts/LanguageContext";
+import { formatR, formatUsd } from "@/lib/format";
+import { deriveManualTradeFields } from "@/services/stats";
+import { useAccounts } from "@/hooks/useAccounts";
+import { useDeleteTrade, useSaveTrade } from "@/hooks/useTrades";
+import type { Trade, TradeDirection, TradeInsert } from "@/types/db";
+
+interface FormState {
+  account_id: string;
+  symbol: string;
+  direction: TradeDirection;
+  strategy: string;
+  sector: string;
+  entry_date: string;
+  entry_price: string;
+  quantity: string;
+  initial_stop: string;
+  initial_target: string;
+  trailing_stop: string;
+  exit_date: string;
+  exit_price: string;
+  commission: string;
+  notes: string;
+}
+
+const EMPTY: FormState = {
+  account_id: "",
+  symbol: "",
+  direction: "long",
+  strategy: "",
+  sector: "",
+  entry_date: new Date().toISOString().slice(0, 10),
+  entry_price: "",
+  quantity: "",
+  initial_stop: "",
+  initial_target: "",
+  trailing_stop: "",
+  exit_date: "",
+  exit_price: "",
+  commission: "0",
+  notes: "",
+};
+
+function fromTrade(trade: Trade): FormState {
+  return {
+    account_id: trade.account_id ?? "",
+    symbol: trade.symbol,
+    direction: trade.direction,
+    strategy: trade.strategy ?? "",
+    sector: trade.sector ?? "",
+    entry_date: trade.entry_date.slice(0, 10),
+    entry_price: String(trade.entry_price),
+    quantity: String(trade.quantity),
+    initial_stop: trade.initial_stop === null ? "" : String(trade.initial_stop),
+    initial_target: trade.initial_target === null ? "" : String(trade.initial_target),
+    trailing_stop: trade.trailing_stop === null ? "" : String(trade.trailing_stop),
+    exit_date: trade.exit_date ? trade.exit_date.slice(0, 10) : "",
+    exit_price: trade.exit_price === null ? "" : String(trade.exit_price),
+    commission: String(trade.commission),
+    notes: trade.notes ?? "",
+  };
+}
+
+function parseNumber(value: string): number | null {
+  if (value.trim() === "") return null;
+  const n = Number(value);
+  return Number.isFinite(n) ? n : NaN;
+}
+
+export function TradeFormDialog({
+  open,
+  onOpenChange,
+  trade,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  trade: Trade | null; // null = create
+}) {
+  const { t } = useLanguage();
+  const { data: accounts = [] } = useAccounts();
+  const saveTrade = useSaveTrade();
+  const deleteTrade = useDeleteTrade();
+  const [form, setForm] = useState<FormState>(EMPTY);
+  const [errors, setErrors] = useState<Partial<Record<keyof FormState, string>>>({});
+  const [confirmDelete, setConfirmDelete] = useState(false);
+
+  useEffect(() => {
+    if (open) {
+      setForm(trade ? fromTrade(trade) : EMPTY);
+      setErrors({});
+    }
+  }, [open, trade]);
+
+  const set = (key: keyof FormState) => (value: string) => setForm((f) => ({ ...f, [key]: value }));
+
+  const preview = useMemo(() => {
+    const entry = parseNumber(form.entry_price);
+    const qty = parseNumber(form.quantity);
+    const stop = parseNumber(form.initial_stop);
+    const exit = parseNumber(form.exit_price);
+    const commission = parseNumber(form.commission) ?? 0;
+    if (entry === null || Number.isNaN(entry) || qty === null || Number.isNaN(qty)) return null;
+    const derived = deriveManualTradeFields({
+      direction: form.direction,
+      entry_price: entry,
+      quantity: qty,
+      initial_stop: stop !== null && !Number.isNaN(stop) ? stop : null,
+      exit_date: form.exit_date || null,
+      exit_price: exit !== null && !Number.isNaN(exit) ? exit : null,
+      commission: Number.isNaN(commission) ? 0 : commission,
+    });
+    const r = derived.pnl !== null && derived.risk_amount ? derived.pnl / derived.risk_amount : null;
+    return { ...derived, r };
+  }, [form]);
+
+  const validate = (): TradeInsert | null => {
+    const next: Partial<Record<keyof FormState, string>> = {};
+    const required = t("form.required");
+    const invalid = t("form.invalidNumber");
+
+    if (!form.symbol.trim()) next.symbol = required;
+    if (!form.entry_date) next.entry_date = required;
+
+    const entry = parseNumber(form.entry_price);
+    if (entry === null) next.entry_price = required;
+    else if (Number.isNaN(entry) || entry <= 0) next.entry_price = invalid;
+
+    const qty = parseNumber(form.quantity);
+    if (qty === null) next.quantity = required;
+    else if (Number.isNaN(qty) || qty <= 0) next.quantity = invalid;
+
+    const numericOptional: Array<keyof FormState> = ["initial_stop", "initial_target", "trailing_stop", "exit_price", "commission"];
+    for (const key of numericOptional) {
+      const v = parseNumber(form[key]);
+      if (v !== null && (Number.isNaN(v) || v < 0)) next[key] = invalid;
+    }
+
+    const exitPrice = parseNumber(form.exit_price);
+    const hasExitDate = form.exit_date !== "";
+    const hasExitPrice = exitPrice !== null && !Number.isNaN(exitPrice);
+    if (hasExitDate !== hasExitPrice) {
+      next[hasExitDate ? "exit_price" : "exit_date"] = t("form.exitPairHint");
+    }
+
+    setErrors(next);
+    if (Object.keys(next).length > 0) return null;
+
+    const commission = parseNumber(form.commission) ?? 0;
+    const stop = parseNumber(form.initial_stop);
+    const derived = deriveManualTradeFields({
+      direction: form.direction,
+      entry_price: entry as number,
+      quantity: qty as number,
+      initial_stop: stop,
+      exit_date: hasExitDate ? form.exit_date : null,
+      exit_price: hasExitPrice ? exitPrice : null,
+      commission,
+    });
+
+    return {
+      account_id: form.account_id || null,
+      symbol: form.symbol.trim().toUpperCase(),
+      direction: form.direction,
+      status: derived.status,
+      strategy: form.strategy.trim() || null,
+      sector: form.sector.trim() || null,
+      entry_date: form.entry_date,
+      entry_price: entry as number,
+      quantity: qty as number,
+      initial_stop: stop,
+      initial_target: parseNumber(form.initial_target),
+      trailing_stop: parseNumber(form.trailing_stop),
+      exit_date: hasExitDate ? form.exit_date : null,
+      exit_price: hasExitPrice ? exitPrice : null,
+      commission,
+      risk_amount: derived.risk_amount,
+      pnl: derived.pnl,
+      notes: form.notes.trim() || null,
+    };
+  };
+
+  const onSubmit = async () => {
+    const values = validate();
+    if (!values) return;
+    try {
+      await saveTrade.mutateAsync({ id: trade?.id, values });
+      toast.success(t("trades.saved"));
+      onOpenChange(false);
+    } catch {
+      toast.error(t("common.error"));
+    }
+  };
+
+  const onDelete = async () => {
+    if (!trade) return;
+    try {
+      await deleteTrade.mutateAsync(trade.id);
+      toast.success(t("trades.deleted"));
+      onOpenChange(false);
+    } catch {
+      toast.error(t("common.error"));
+    }
+  };
+
+  const field = (
+    key: keyof FormState,
+    label: string,
+    props?: { type?: string; placeholder?: string; step?: string },
+  ) => (
+    <div className="space-y-1">
+      <Label htmlFor={key} className="text-xs">
+        {label}
+      </Label>
+      <Input
+        id={key}
+        type={props?.type ?? "text"}
+        step={props?.step}
+        placeholder={props?.placeholder}
+        value={form[key]}
+        onChange={(e) => set(key)(e.target.value)}
+        className="h-9"
+      />
+      {errors[key] && <p className="text-xs text-destructive">{errors[key]}</p>}
+    </div>
+  );
+
+  return (
+    <>
+      <Dialog open={open} onOpenChange={onOpenChange}>
+        <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>{trade ? t("trades.edit") : t("trades.add")}</DialogTitle>
+          </DialogHeader>
+
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+            {field("symbol", t("trade.symbol"), { placeholder: "AAPL" })}
+            <div className="space-y-1">
+              <Label className="text-xs">{t("trade.direction")}</Label>
+              <Select value={form.direction} onValueChange={(v) => set("direction")(v)}>
+                <SelectTrigger className="h-9">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="long">{t("trade.long")}</SelectItem>
+                  <SelectItem value="short">{t("trade.short")}</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1">
+              <Label className="text-xs">{t("trade.account")}</Label>
+              <Select value={form.account_id || "none"} onValueChange={(v) => set("account_id")(v === "none" ? "" : v)}>
+                <SelectTrigger className="h-9">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none">—</SelectItem>
+                  {accounts.map((a) => (
+                    <SelectItem key={a.id} value={a.id}>
+                      {a.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            {field("entry_date", t("trade.entryDate"), { type: "date" })}
+            {field("entry_price", t("trade.entryPrice"), { type: "number", step: "0.01" })}
+            {field("quantity", t("trade.quantity"), { type: "number", step: "1" })}
+
+            {field("initial_stop", t("trade.initialStop"), { type: "number", step: "0.01" })}
+            {field("initial_target", t("trade.initialTarget"), { type: "number", step: "0.01" })}
+            {field("trailing_stop", t("trade.trailingStop"), { type: "number", step: "0.01" })}
+
+            {field("exit_date", t("trade.exitDate"), { type: "date" })}
+            {field("exit_price", t("trade.exitPrice"), { type: "number", step: "0.01" })}
+            {field("commission", t("trade.commission"), { type: "number", step: "0.01" })}
+
+            {field("strategy", t("trade.strategy"))}
+            {field("sector", t("trade.sector"))}
+            <div />
+          </div>
+
+          <div className="space-y-1">
+            <Label htmlFor="notes" className="text-xs">
+              {t("trade.notes")}
+            </Label>
+            <Textarea id="notes" rows={3} value={form.notes} onChange={(e) => set("notes")(e.target.value)} />
+          </div>
+
+          {preview && (
+            <div className="flex flex-wrap gap-x-6 gap-y-1 rounded-md bg-muted px-3 py-2 text-sm">
+              <span>
+                {t("form.riskPreview")}:{" "}
+                <span className="font-stat">{preview.risk_amount === null ? "—" : formatUsd(preview.risk_amount)}</span>
+              </span>
+              <span>
+                {t("form.pnlPreview")}:{" "}
+                <span className="font-stat">{preview.pnl === null ? "—" : formatUsd(preview.pnl)}</span>
+                {preview.r !== null && <span className="ml-1 font-stat text-muted-foreground">({formatR(preview.r)})</span>}
+              </span>
+            </div>
+          )}
+
+          <DialogFooter className="gap-2 sm:justify-between">
+            <div>
+              {trade && (
+                <Button variant="destructive" size="sm" onClick={() => setConfirmDelete(true)}>
+                  {t("trades.delete")}
+                </Button>
+              )}
+            </div>
+            <div className="flex gap-2">
+              <Button variant="outline" onClick={() => onOpenChange(false)}>
+                {t("common.cancel")}
+              </Button>
+              <Button onClick={onSubmit} disabled={saveTrade.isPending}>
+                {t("common.save")}
+              </Button>
+            </div>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <ConfirmDialog
+        open={confirmDelete}
+        onOpenChange={setConfirmDelete}
+        title={t("trades.delete")}
+        description={t("trades.deleteConfirm")}
+        destructive
+        onConfirm={onDelete}
+      />
+    </>
+  );
+}
