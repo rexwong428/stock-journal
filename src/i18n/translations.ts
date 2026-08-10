@@ -12,7 +12,8 @@ export interface TranslationEntry {
 export const translations = {
   // Nav / layout
   "nav.dashboard": { en: "Dashboard", zh: "總覽" },
-  "nav.trades": { en: "Trades", zh: "交易記錄" },
+  "nav.trades": { en: "Records", zh: "記錄" },
+  "nav.tools": { en: "Tools", zh: "工具" },
   "nav.settings": { en: "Settings", zh: "設定" },
   "nav.signOut": { en: "Sign out", zh: "登出" },
 
@@ -85,14 +86,19 @@ export const translations = {
   // 1R position sizing
   "sizing.title": { en: "1R Position Sizing", zh: "1R 倉位計算" },
   "sizing.sl": { en: "SL price", zh: "止損價" },
+  "sizing.riskPct": { en: "Risk %", zh: "風險 %" },
   "sizing.shares": { en: "Position (shares)", zh: "倉位（股數）" },
   "sizing.riskPerShare": { en: "Risk / share", zh: "每股風險" },
   "sizing.riskUsd": { en: "Risk $", zh: "風險 $" },
   "sizing.cost": { en: "Cost", zh: "成本" },
   "sizing.ofCapital": { en: "of capital", zh: "佔本金" },
 
+  // Charts
+  "charts.navChange": { en: "NAV Change %", zh: "NAV 變化 %" },
+  "charts.cash": { en: "Cash", zh: "現金" },
+
   // Trades
-  "trades.title": { en: "Trades", zh: "交易記錄" },
+  "trades.title": { en: "Records", zh: "記錄" },
   "trades.add": { en: "Add trade", zh: "新增交易" },
   "trades.edit": { en: "Edit trade", zh: "編輯交易" },
   "trades.delete": { en: "Delete trade", zh: "刪除交易" },

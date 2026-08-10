@@ -3,6 +3,7 @@ import {
   computeAccountOverview,
   computeStats,
   cumulativePnlSeries,
+  dailyNavSeries,
   deriveManualTradeFields,
   positionSize,
   quarterlyStats,
@@ -158,7 +159,8 @@ describe("computeAccountOverview", () => {
       }),
     ];
     const o = computeAccountOverview(trades, 10000, 3, 2026);
-    expect(o.oneR).toBe(300);
+    // 1R floats with NAV: (10000 − 178.05) × 3%
+    expect(o.oneR).toBeCloseTo(294.66);
     expect(o.realizedAll).toBeCloseTo(-178.05);
     expect(o.realizedYtd).toBeCloseTo(-178.05);
     expect(o.openLongCost).toBeCloseTo(1000);
@@ -191,6 +193,36 @@ describe("computeAccountOverview", () => {
     expect(o.equityCost).toBeCloseTo(-1000);
     expect(o.nav).toBeCloseTo(10000);
     expect(o.openWithoutStop).toBe(1);
+  });
+});
+
+describe("dailyNavSeries", () => {
+  it("walks NAV and cash day by day at cost basis", () => {
+    const trades = [
+      // long 10 @ 100 entered 01-05, exited 01-07 for +98
+      makeTrade({
+        id: "a",
+        entry_date: "2026-01-05",
+        entry_price: 100,
+        quantity: 10,
+        exit_date: "2026-01-07",
+        pnl: 98,
+      }),
+    ];
+    const series = dailyNavSeries(trades, 10000, "2026-01-08");
+    expect(series).toHaveLength(4); // 01-05 … 01-08
+    // Entry day: NAV unchanged, cash down by cost
+    expect(series[0]).toMatchObject({ date: "2026-01-05", nav: 10000, cash: 9000 });
+    expect(series[1].navChangePct).toBe(0);
+    // Exit day: realized +98 lands, position cost released
+    expect(series[2]).toMatchObject({ date: "2026-01-07", nav: 10098, cash: 10098 });
+    expect(series[2].navChangePct).toBeCloseTo(98 / 10000);
+    expect(series[3].nav).toBe(10098);
+  });
+
+  it("returns empty without capital or trades", () => {
+    expect(dailyNavSeries([], 10000, "2026-01-08")).toHaveLength(0);
+    expect(dailyNavSeries([makeTrade({})], 0, "2026-01-08")).toHaveLength(0);
   });
 });
 

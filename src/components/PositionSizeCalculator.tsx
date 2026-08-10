@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -6,10 +6,42 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import { formatPercent, formatUsd } from "@/lib/format";
 import { positionSize } from "@/services/stats";
 
-export function PositionSizeCalculator({ oneR, capital }: { oneR: number | null; capital: number | null }) {
+const round2 = (n: number) => Math.round(n * 100) / 100;
+
+/**
+ * 1R position sizing. The risk unit floats with NAV: 1R = NAV × risk %, and
+ * the % is editable right here (persisted to the profile via onSaveRiskPct).
+ */
+export function PositionSizeCalculator({
+  nav,
+  capital,
+  riskPct,
+  onSaveRiskPct,
+}: {
+  nav: number | null;
+  capital: number | null;
+  riskPct: number;
+  onSaveRiskPct: (pct: number) => void;
+}) {
   const { t } = useLanguage();
   const [entry, setEntry] = useState("");
   const [stop, setStop] = useState("");
+  const [pctInput, setPctInput] = useState(String(riskPct));
+  const [editingPct, setEditingPct] = useState(false);
+
+  // Sync from the profile only while the user is NOT mid-edit — otherwise a
+  // background refetch can overwrite (or interleave with) their typing.
+  useEffect(() => {
+    if (!editingPct) setPctInput(String(riskPct));
+  }, [riskPct, editingPct]);
+
+  const pct = Number(pctInput);
+  const pctValid = Number.isFinite(pct) && pct > 0 && pct <= 100;
+  const oneR = nav !== null && nav > 0 && pctValid ? round2((nav * pct) / 100) : null;
+
+  const persistPct = () => {
+    if (pctValid && pct !== riskPct) onSaveRiskPct(pct);
+  };
 
   const result = useMemo(() => {
     const e = Number(entry);
@@ -24,7 +56,7 @@ export function PositionSizeCalculator({ oneR, capital }: { oneR: number | null;
         <CardTitle className="text-sm font-medium text-muted-foreground">{t("sizing.title")}</CardTitle>
       </CardHeader>
       <CardContent className="space-y-3">
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-3 gap-3">
           <div className="space-y-1">
             <Label htmlFor="sizing-entry" className="text-xs">
               {t("trade.entryPrice")}
@@ -49,6 +81,26 @@ export function PositionSizeCalculator({ oneR, capital }: { oneR: number | null;
               className="h-9"
               value={stop}
               onChange={(e) => setStop(e.target.value)}
+            />
+          </div>
+          <div className="space-y-1">
+            <Label htmlFor="sizing-pct" className="text-xs">
+              {t("sizing.riskPct")}
+            </Label>
+            <Input
+              id="sizing-pct"
+              type="number"
+              step="0.5"
+              min="0.1"
+              max="100"
+              className="h-9"
+              value={pctInput}
+              onFocus={() => setEditingPct(true)}
+              onChange={(e) => setPctInput(e.target.value)}
+              onBlur={() => {
+                setEditingPct(false);
+                persistPct();
+              }}
             />
           </div>
         </div>
@@ -77,13 +129,14 @@ export function PositionSizeCalculator({ oneR, capital }: { oneR: number | null;
           </div>
         </div>
 
-        {oneR !== null && oneR > 0 && (
+        {oneR !== null && nav !== null ? (
           <p className="text-[11px] text-muted-foreground">
-            1R = {formatUsd(oneR)}
+            NAV {formatUsd(nav)} × {pctValid ? formatPercent(pct / 100) : "—"} = 1R {formatUsd(oneR)}
             {result && ` · ${t("sizing.riskPerShare")}: ${formatUsd(result.riskPerShare)}`}
           </p>
+        ) : (
+          <p className="text-[11px] text-muted-foreground">{t("overview.setCapital")}</p>
         )}
-        {(!oneR || oneR <= 0) && <p className="text-[11px] text-muted-foreground">{t("overview.setCapital")}</p>}
       </CardContent>
     </Card>
   );

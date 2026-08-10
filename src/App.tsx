@@ -10,6 +10,7 @@ import { ProtectedRoute } from "@/components/ProtectedRoute";
 import AuthPage from "@/pages/Auth";
 import Dashboard from "@/pages/Dashboard";
 import Trades from "@/pages/Trades";
+import Tools from "@/pages/Tools";
 import Settings from "@/pages/Settings";
 import NotFound from "@/pages/NotFound";
 
@@ -42,6 +43,7 @@ export default function App() {
                   >
                     <Route path="/" element={<Dashboard />} />
                     <Route path="/trades" element={<Trades />} />
+                    <Route path="/tools" element={<Tools />} />
                     <Route path="/settings" element={<Settings />} />
                   </Route>
                   <Route path="/index.html" element={<Navigate to="/" replace />} />

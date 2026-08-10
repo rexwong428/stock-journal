@@ -94,4 +94,16 @@
   body {
     @apply bg-background text-foreground font-sans antialiased;
   }
+
+  /* Number inputs: no spinner arrows anywhere (values change via keyboard
+     only — accidental scroll-wheel stepping is also disabled in ui/input). */
+  input[type="number"]::-webkit-outer-spin-button,
+  input[type="number"]::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+  input[type="number"] {
+    -moz-appearance: textfield;
+    appearance: textfield;
+  }
 }

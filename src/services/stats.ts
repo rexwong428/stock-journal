@@ -167,7 +167,9 @@ export function computeAccountOverview(trades: Trade[], capital: number, riskPct
   return {
     capital,
     riskPct,
-    oneR: round2c((capital * riskPct) / 100),
+    // 1R floats with NAV (capital + realized P/L at cost basis), not with the
+    // original capital — as the account grows or shrinks, so does the risk unit.
+    oneR: round2c((nav * riskPct) / 100),
     realizedAll: round2c(realizedAll),
     realizedYtd: round2c(realizedYtd),
     ytdPct: capital > 0 ? realizedYtd / capital : 0,
@@ -209,6 +211,79 @@ export function positionSize(entry: number, stop: number, oneR: number, capital:
     cost: round2c(cost),
     capitalPct: capital && capital > 0 ? cost / capital : null,
   };
+}
+
+export interface DailyNavPoint {
+  date: string;
+  nav: number;
+  navChangePct: number; // vs previous day
+  cash: number;
+}
+
+/**
+ * Daily cost-basis NAV/cash series reconstructed from trades — the app's
+ * stand-in for the spreadsheet's dataNAV sheet until a live price feed lands.
+ * NAV(day) = capital + realized P/L to date; cash additionally nets open
+ * long cost / short proceeds of positions held that day.
+ */
+export function dailyNavSeries(trades: Trade[], capital: number, todayIso: string): DailyNavPoint[] {
+  const relevant = trades.filter((t) => t.entry_date);
+  if (capital <= 0 || relevant.length === 0) return [];
+
+  const realizedByDay = new Map<string, number>();
+  const longCostDelta = new Map<string, number>();
+  const shortProceedsDelta = new Map<string, number>();
+  const add = (map: Map<string, number>, day: string, value: number) =>
+    map.set(day, (map.get(day) ?? 0) + value);
+
+  let firstDay = todayIso;
+  for (const t of relevant) {
+    const entry = t.entry_date.slice(0, 10);
+    if (entry < firstDay) firstDay = entry;
+    const cost = t.entry_price * t.quantity;
+    if (t.direction === "long") add(longCostDelta, entry, cost);
+    else add(shortProceedsDelta, entry, cost);
+    if (t.status === "closed" && t.exit_date) {
+      const exit = t.exit_date.slice(0, 10);
+      if (t.pnl !== null) add(realizedByDay, exit, t.pnl);
+      if (t.direction === "long") add(longCostDelta, exit, -cost);
+      else add(shortProceedsDelta, exit, -cost);
+    }
+  }
+
+  const points: DailyNavPoint[] = [];
+  let cumRealized = 0;
+  let openLongCost = 0;
+  let shortProceeds = 0;
+  let prevNav = capital;
+
+  let cursor = Date.UTC(
+    Number(firstDay.slice(0, 4)),
+    Number(firstDay.slice(5, 7)) - 1,
+    Number(firstDay.slice(8, 10)),
+  );
+  const end = Date.UTC(
+    Number(todayIso.slice(0, 4)),
+    Number(todayIso.slice(5, 7)) - 1,
+    Number(todayIso.slice(8, 10)),
+  );
+
+  // Hard cap of ~5 years of daily points keeps pathological data cheap.
+  for (let i = 0; cursor <= end && i < 1830; cursor += 86_400_000, i++) {
+    const day = new Date(cursor).toISOString().slice(0, 10);
+    cumRealized += realizedByDay.get(day) ?? 0;
+    openLongCost += longCostDelta.get(day) ?? 0;
+    shortProceeds += shortProceedsDelta.get(day) ?? 0;
+    const nav = capital + cumRealized;
+    points.push({
+      date: day,
+      nav: Math.round(nav * 100) / 100,
+      navChangePct: prevNav !== 0 ? (nav - prevNav) / prevNav : 0,
+      cash: Math.round((capital + cumRealized - openLongCost + shortProceeds) * 100) / 100,
+    });
+    prevNav = nav;
+  }
+  return points;
 }
 
 export interface EquityPoint {

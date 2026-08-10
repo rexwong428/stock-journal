@@ -7,8 +7,11 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { TradesTable } from "@/components/TradesTable";
 import { TradeFormDialog } from "@/components/TradeFormDialog";
+import { EquityCurveChart } from "@/components/EquityCurveChart";
+import { NavCharts } from "@/components/NavCharts";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useTrades } from "@/hooks/useTrades";
+import { useProfile } from "@/hooks/useProfile";
 import type { Trade } from "@/types/db";
 
 type Filter = "all" | "open" | "closed";
@@ -16,6 +19,7 @@ type Filter = "all" | "open" | "closed";
 export default function Trades() {
   const { t } = useLanguage();
   const { data: trades = [], isLoading } = useTrades();
+  const { data: profile } = useProfile();
   const [filter, setFilter] = useState<Filter>("all");
   const [search, setSearch] = useState("");
   const [editing, setEditing] = useState<Trade | null>(null);
@@ -83,6 +87,9 @@ export default function Trades() {
           )}
         </CardContent>
       </Card>
+
+      <EquityCurveChart trades={trades} />
+      <NavCharts trades={trades} capital={profile?.capital ?? null} />
 
       <TradeFormDialog open={formOpen} onOpenChange={setFormOpen} trade={editing} />
     </div>
