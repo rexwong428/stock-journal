@@ -245,8 +245,9 @@ describe("mergeNavSnapshots", () => {
     const merged = mergeNavSnapshots(base, [{ snapshot_date: "2026-08-02", nav: 10200, cash: 9000 }]);
     expect(merged[1].nav).toBe(10200);
     expect(merged[1].navChangePct).toBeCloseTo(0.02);
-    expect(merged[2].nav).toBe(10000);
-    expect(merged[2].navChangePct).toBeCloseTo((10000 - 10200) / 10200);
+    // Post-snapshot gap days carry the last snapshot forward (no sawtooth).
+    expect(merged[2].nav).toBe(10200);
+    expect(merged[2].navChangePct).toBe(0);
   });
 
   it("returns the base series untouched without snapshots", () => {

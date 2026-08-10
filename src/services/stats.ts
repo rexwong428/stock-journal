@@ -228,18 +228,36 @@ export interface NavSnapshotLike {
 }
 
 /** Overlay real mark-to-market snapshots onto the cost-basis daily series and
- *  recompute day-over-day NAV change. Snapshot days win; other days keep the
- *  reconstructed cost-basis values. */
+ *  recompute day-over-day NAV change. Snapshot days win; days after the first
+ *  snapshot without one (weekends, gaps) carry the last snapshot forward so
+ *  the curve doesn't sawtooth back to cost basis; days before the first
+ *  snapshot keep the reconstructed cost-basis values. */
 export function mergeNavSnapshots(series: DailyNavPoint[], snapshots: NavSnapshotLike[]): DailyNavPoint[] {
   if (snapshots.length === 0) return series;
   const byDate = new Map(snapshots.map((s) => [s.snapshot_date.slice(0, 10), s]));
+  const firstSnapDate = snapshots.reduce(
+    (min, s) => (s.snapshot_date < min ? s.snapshot_date : min),
+    snapshots[0].snapshot_date,
+  ).slice(0, 10);
   let prevNav: number | null = null;
+  let carried: { nav: number; cash: number } | null = null;
   return series.map((point) => {
     const snap = byDate.get(point.date);
-    const nav = snap ? Math.round(snap.nav * 100) / 100 : point.nav;
-    const cash = snap ? Math.round(snap.cash * 100) / 100 : point.cash;
+    let nav: number;
+    let cash: number;
+    if (snap) {
+      nav = Math.round(snap.nav * 100) / 100;
+      cash = Math.round(snap.cash * 100) / 100;
+    } else if (carried && point.date > firstSnapDate) {
+      nav = carried.nav;
+      cash = carried.cash;
+    } else {
+      nav = point.nav;
+      cash = point.cash;
+    }
     const navChangePct = prevNav !== null && prevNav !== 0 ? (nav - prevNav) / prevNav : 0;
     prevNav = nav;
+    carried = { nav, cash };
     return { date: point.date, nav, cash, navChangePct };
   });
 }
