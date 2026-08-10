@@ -159,7 +159,11 @@ export default function Dashboard() {
         <StatCard label={t("dash.profitFactor")} value={formatNumber(stats.profitFactor)} />
       </div>
 
-      <EquityCurveChart trades={trades} />
+      <EquityCurveChart
+        trades={trades}
+        capital={capital}
+        snapshots={trades.length === allTrades.length ? snapshots : []}
+      />
       {/* Snapshots are journal-wide: apply them whenever the current view
           covers every trade (all-accounts, or a filter that spans them all). */}
       <NavCharts

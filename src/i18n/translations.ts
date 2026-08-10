@@ -121,6 +121,9 @@ export const translations = {
   "charts.navChange": { en: "NAV Change %", zh: "NAV 變化 %" },
   "charts.cash": { en: "Cash", zh: "現金" },
   "charts.noData": { en: "No data yet", zh: "暫無數據" },
+  "charts.portfolio": { en: "Portfolio", zh: "組合表現" },
+  "charts.realized": { en: "Realized", zh: "已實現" },
+  "charts.portfolioPnl": { en: "Total P/L (mark-to-market)", zh: "總損益(連未實現)" },
 
   // Strategies
   "strategy.title": { en: "Strategies", zh: "策略" },
