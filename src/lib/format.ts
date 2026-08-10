@@ -37,10 +37,12 @@ export function formatDate(value: string | null | undefined): string {
   return value.slice(0, 10);
 }
 
-/** Calendar days between two YYYY-MM-DD dates (min 1 for same-day round trips). */
+/** Calendar days between two YYYY-MM-DD dates (min 1 for same-day round
+ *  trips; a negative span from corrupt data stays visible as negative). */
 export function daysBetween(entry: string, exit: string | null | undefined): number | null {
   if (!exit) return null;
   const ms = new Date(exit.slice(0, 10)).getTime() - new Date(entry.slice(0, 10)).getTime();
   if (Number.isNaN(ms)) return null;
-  return Math.max(1, Math.round(ms / 86_400_000));
+  const days = Math.round(ms / 86_400_000);
+  return days < 0 ? days : Math.max(1, days);
 }

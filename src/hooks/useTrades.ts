@@ -24,13 +24,15 @@ export function useSaveTrade() {
   const { user } = useAuth();
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async ({ id, values }: { id?: string; values: TradeInsert }) => {
+    // Updates may be partial (synced trades only accept journal fields);
+    // inserts always receive a full TradeInsert from the form.
+    mutationFn: async ({ id, values }: { id?: string; values: TradeInsert | Partial<TradeInsert> }) => {
       if (!user) throw new Error("not signed in");
       if (id) {
         const { error } = await supabase.from("trades").update(values).eq("id", id);
         if (error) throw error;
       } else {
-        const { error } = await supabase.from("trades").insert({ ...values, user_id: user.id });
+        const { error } = await supabase.from("trades").insert({ ...(values as TradeInsert), user_id: user.id });
         if (error) throw error;
       }
     },

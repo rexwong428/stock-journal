@@ -30,10 +30,11 @@ export interface IbConnection {
   user_id: string;
   account_id: string;
   flex_query_id: string;
-  status: "active" | "error" | "expired";
+  status: "active" | "syncing" | "error" | "expired";
   last_synced_at: string | null;
   last_error: string | null;
   created_at: string;
+  updated_at: string;
 }
 
 export interface Execution {

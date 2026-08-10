@@ -1,8 +1,10 @@
 // Traditional → Simplified Chinese helpers for the client.
 //
-// The actual conversion engine lives in ./zhConvert.mjs (pure ESM) so the same
-// code Simplifies both the running app AND the prerendered SEO HTML built by
-// scripts/generate-seo.mjs. This file just re-exports toSimplified and adds the
+// The conversion engine lives in ./zhConvertCore.mjs (pure ESM). WARNING: the
+// engine must NEVER be renamed to zhConvert.mjs — Vite resolves .mjs over .ts
+// for the extensionless "@/i18n/zhConvert" import, so that name would shadow
+// this file and break every langPick/dbPick importer (a documented
+// EliteRewards incident). This file just re-exports toSimplified and adds the
 // React-side language-pick helpers.
 
 import { toSimplified } from "./zhConvertCore.mjs";

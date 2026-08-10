@@ -10,6 +10,7 @@ import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { useAuth } from "@/contexts/AuthContext";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { supabase } from "@/integrations/supabase/client";
 
 export default function AuthPage() {
   const { user, loading, signIn, signUp } = useAuth();
@@ -34,6 +35,17 @@ export default function AuthPage() {
   const onSignUp = async (e: FormEvent) => {
     e.preventDefault();
     setBusy(true);
+    // Pre-check the invite code via RPC: the DB trigger enforces it too, but
+    // GoTrue masks trigger exceptions as a generic "Database error saving new
+    // user", so this is the only way to tell the user their code is wrong.
+    const { data: codeOk, error: codeError } = await supabase.rpc("check_invite_code", {
+      p_code: signUpForm.inviteCode.trim(),
+    });
+    if (codeError || codeOk !== true) {
+      setBusy(false);
+      toast.error(codeError ? t("auth.error") : t("auth.invalidInvite"));
+      return;
+    }
     const { error, needsEmailConfirm } = await signUp({
       email: signUpForm.email.trim(),
       password: signUpForm.password,
@@ -42,7 +54,13 @@ export default function AuthPage() {
     });
     setBusy(false);
     if (error) {
-      toast.error(error.includes("invalid_invite_code") ? t("auth.invalidInvite") : t("auth.error"));
+      // "Database error saving new user" here = the trigger rejected the code
+      // (e.g. its last use was consumed between the pre-check and signup).
+      toast.error(
+        error.includes("invalid_invite_code") || error.includes("Database error saving new user")
+          ? t("auth.invalidInvite")
+          : t("auth.error"),
+      );
       return;
     }
     if (needsEmailConfirm) toast.success(t("auth.checkEmail"));

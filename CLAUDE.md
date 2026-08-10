@@ -17,7 +17,9 @@ domain, users). Invite-only. Base currency USD; schema stores per-row currency
    `useLanguage()` for inline copy); zh-Hans derives automatically via
    `toSimplified()`. Never write `language === "zh-Hant" ? A : B` ternaries;
    never hand-write Simplified strings. zh-Hant copy is 書面語, not colloquial
-   Cantonese.
+   Cantonese. **Naming gotcha:** the conversion engine must stay
+   `zhConvertCore.mjs` — renaming it `zhConvert.mjs` would shadow
+   `zhConvert.ts` (Vite resolves `.mjs` over `.ts`) and break every importer.
 2. **Light AND dark mode**: semantic tokens only (`bg-background`, `text-foreground`,
    `text-profit`, `text-loss`, `hsl(var(--…))`) — no raw hex. Verify both.
 3. **Buttons**: shared variants in `src/components/ui/button.tsx`. Numbers use

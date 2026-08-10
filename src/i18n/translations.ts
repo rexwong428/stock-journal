@@ -95,6 +95,7 @@ export const translations = {
   "form.required": { en: "Required", zh: "必填" },
   "form.invalidNumber": { en: "Enter a valid number", zh: "請輸入有效數字" },
   "form.exitPairHint": { en: "Fill both exit date and exit price to close the trade", zh: "同時填寫離場日期與離場價即可平倉" },
+  "form.exitAfterEntry": { en: "Exit date cannot be before entry date", zh: "離場日期不可早於入場日期" },
   "form.riskPreview": { en: "Risk", zh: "風險" },
   "form.pnlPreview": { en: "P/L", zh: "損益" },
 
@@ -134,6 +135,11 @@ export const translations = {
   "ib.syncDone": { en: "Sync complete", zh: "同步完成" },
   "ib.syncError": { en: "Sync failed", zh: "同步失敗" },
   "ib.statusError": { en: "Connection error — check token validity", zh: "連接錯誤——請檢查 Token 是否有效" },
+  "ib.errNotReady": { en: "IB statement not ready yet — try again in a minute", zh: "IB 報表尚未準備好，請一分鐘後再試" },
+  "ib.errSyncInProgress": { en: "A sync is already in progress — please wait", zh: "同步正在進行中，請稍候" },
+  "ib.errRejected": { en: "IBKR rejected the request — check the token and query ID", zh: "IBKR 拒絕了請求——請檢查 Token 與 Query ID" },
+  "ib.errUnreachable": { en: "Could not reach IBKR — try again later", zh: "無法連接 IBKR，請稍後再試" },
+  "ib.disconnected": { en: "Disconnected", zh: "已中斷連接" },
 
   // Common
   "common.save": { en: "Save", zh: "儲存" },
@@ -143,6 +149,11 @@ export const translations = {
   "common.add": { en: "Add", zh: "新增" },
   "common.close": { en: "Close", zh: "關閉" },
   "common.confirm": { en: "Confirm", zh: "確認" },
+  "common.toggleTheme": { en: "Toggle theme", zh: "切換外觀" },
+  "common.syncedReadOnly": {
+    en: "Synced from IBKR — prices and quantities are managed by sync",
+    zh: "由 IBKR 同步——價格與股數由同步管理",
+  },
   "common.loading": { en: "Loading…", zh: "載入中…" },
   "common.error": { en: "Something went wrong", zh: "發生錯誤" },
   "common.notFoundTitle": { en: "Page not found", zh: "找不到頁面" },

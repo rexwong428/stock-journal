@@ -4,6 +4,7 @@
 
 export interface FlexExecution {
   execId: string;
+  tradeId: string | null;
   orderId: string | null;
   symbol: string;
   assetClass: string;
@@ -13,6 +14,8 @@ export interface FlexExecution {
   price: number;
   commission: number; // absolute
   multiplier: number;
+  /** IB openCloseIndicator: "O", "C", or "C;O" (flip). Null when the query omits it. */
+  openClose: string | null;
   executedAt: string; // ISO UTC
 }
 
@@ -24,7 +27,12 @@ export interface ParsedStatement {
   url: string | null;
   executions: FlexExecution[];
   skippedNonStock: number;
+  skippedZeroQty: number;
 }
+
+// Fractional shares make position quantities floats; never compare to 0 exactly.
+const QTY_EPSILON = 1e-9;
+const snapZero = (n: number) => (Math.abs(n) < QTY_EPSILON ? 0 : n);
 
 function attrsOf(tag: string): Record<string, string> {
   const attrs: Record<string, string> = {};
@@ -41,8 +49,13 @@ function textOf(xml: string, tag: string): string | null {
   return m ? m[1].trim() : null;
 }
 
-/** Second Sunday of March / first Sunday of November, per US DST rules. */
-function isUsEasternDst(year: number, month: number, day: number): boolean {
+/**
+ * US Eastern DST check, hour-granular on the two transition days:
+ * DST starts 2:00 local on the second Sunday of March and ends 2:00 local on
+ * the first Sunday of November (the ambiguous 1:00–2:00 hour is treated as
+ * EDT, the standard convention).
+ */
+function isUsEasternDst(year: number, month: number, day: number, hour = 12): boolean {
   if (month > 3 && month < 11) return true;
   if (month < 3 || month > 11) return false;
   const nthSunday = (m: number, nth: number): number => {
@@ -50,8 +63,14 @@ function isUsEasternDst(year: number, month: number, day: number): boolean {
     const firstSunday = firstDow === 0 ? 1 : 8 - firstDow;
     return firstSunday + (nth - 1) * 7;
   };
-  if (month === 3) return day >= nthSunday(3, 2);
-  return day < nthSunday(11, 1);
+  if (month === 3) {
+    const transition = nthSunday(3, 2);
+    if (day !== transition) return day > transition;
+    return hour >= 2;
+  }
+  const transition = nthSunday(11, 1);
+  if (day !== transition) return day < transition;
+  return hour < 2;
 }
 
 /** "20250806" + "093015" (US/Eastern) → ISO UTC string. */
@@ -64,7 +83,7 @@ export function etToUtcIso(dateStr: string, timeStr: string): string {
   const hh = Number(t.slice(0, 2));
   const mm = Number(t.slice(2, 4));
   const ss = Number(t.slice(4, 6));
-  const offsetHours = isUsEasternDst(year, month, day) ? 4 : 5;
+  const offsetHours = isUsEasternDst(year, month, day, hh) ? 4 : 5;
   const utcMs = Date.UTC(year, month - 1, day, hh + offsetHours, mm, ss);
   return new Date(utcMs).toISOString();
 }
@@ -84,6 +103,7 @@ export function parseFlexResponse(xml: string): ParsedStatement {
     url: null,
     executions: [],
     skippedNonStock: 0,
+    skippedZeroQty: 0,
   };
 
   if (xml.includes("<FlexStatementResponse")) {
@@ -118,6 +138,12 @@ export function parseFlexResponse(xml: string): ParsedStatement {
       continue;
     }
     const rawQty = Number(a.quantity ?? "0");
+    if (!Number.isFinite(rawQty) || rawQty === 0) {
+      // IB emits zero-quantity oddities around busts/corrections; they would
+      // violate the executions quantity > 0 check and wedge the whole batch.
+      result.skippedZeroQty += 1;
+      continue;
+    }
     const side = (a.buySell ?? (rawQty >= 0 ? "BUY" : "SELL")).toUpperCase() === "SELL" ? "SELL" : "BUY";
     const dateTime = a.dateTime ?? "";
     let datePart = a.tradeDate ?? "";
@@ -130,6 +156,7 @@ export function parseFlexResponse(xml: string): ParsedStatement {
     if (!datePart) continue;
     result.executions.push({
       execId,
+      tradeId: a.tradeID || null,
       orderId: a.orderID || null,
       symbol: a.symbol ?? "",
       assetClass: a.assetCategory ?? "STK",
@@ -139,11 +166,25 @@ export function parseFlexResponse(xml: string): ParsedStatement {
       price: Number(a.tradePrice ?? "0"),
       commission: Math.abs(Number(a.ibCommission ?? "0")),
       multiplier: Number(a.multiplier ?? "1") || 1,
+      openClose: a.openCloseIndicator || null,
       executedAt: etToUtcIso(datePart, timePart),
     });
   }
-  result.executions.sort((x, y) => x.executedAt.localeCompare(y.executedAt));
+  result.executions.sort(compareExecutions);
   return result;
+}
+
+/**
+ * Chronological sort with a same-second tie-break by numeric tradeID (IB
+ * assigns those in fill order; ibExecIDs are NOT chronologically ordered).
+ */
+function compareExecutions(a: FlexExecution, b: FlexExecution): number {
+  const byTime = a.executedAt.localeCompare(b.executedAt);
+  if (byTime !== 0) return byTime;
+  const ta = Number(a.tradeId);
+  const tb = Number(b.tradeId);
+  if (Number.isFinite(ta) && Number.isFinite(tb) && ta !== tb) return ta - tb;
+  return a.execId.localeCompare(b.execId);
 }
 
 export interface BuiltTrade {
@@ -159,6 +200,15 @@ export interface BuiltTrade {
   exitPrice: number | null;
   commission: number;
   pnl: number | null;
+}
+
+export interface BuildOptions {
+  /**
+   * Called when a fill marked as a CLOSE would have to open a round — i.e. the
+   * position it reduces was opened before the visible execution history.
+   * The fill is skipped instead of fabricating an opposite-direction round.
+   */
+  onOrphanExit?: (symbol: string, quantity: number) => void;
 }
 
 interface Round {
@@ -182,10 +232,9 @@ const round4 = (n: number) => Math.round(n * 10000) / 10000;
 /** ET calendar date of a fill (ISO UTC in, YYYY-MM-DD out). */
 function etDateOf(isoUtc: string): string {
   const utc = new Date(isoUtc);
-  // Probe with both possible offsets; use the DST rule for the resulting date.
   for (const offset of [4, 5]) {
     const et = new Date(utc.getTime() - offset * 3600_000);
-    const dst = isUsEasternDst(et.getUTCFullYear(), et.getUTCMonth() + 1, et.getUTCDate());
+    const dst = isUsEasternDst(et.getUTCFullYear(), et.getUTCMonth() + 1, et.getUTCDate(), et.getUTCHours());
     if ((dst && offset === 4) || (!dst && offset === 5)) {
       return et.toISOString().slice(0, 10);
     }
@@ -210,7 +259,7 @@ function finalize(roundState: Round, closed: boolean): BuiltTrade {
     status: closed ? "closed" : "open",
     entryDate: etDateOf(roundState.firstEntryAt),
     entryPrice: round4(entryPrice),
-    quantity: roundState.entryQty,
+    quantity: round4(roundState.entryQty),
     exitDate: closed ? etDateOf(roundState.lastFillAt) : null,
     exitPrice: closed && exitPrice !== null ? round4(exitPrice) : null,
     commission: round2(roundState.commission),
@@ -224,8 +273,12 @@ function finalize(roundState: Round, closed: boolean): BuiltTrade {
  * remainder; commissions are allocated pro-rata to the split portions.
  * Open rounds with partial exits report status=open and defer P/L until the
  * position fully closes.
+ *
+ * Fills flagged openCloseIndicator="C" that would OPEN a round are exits of a
+ * position older than the visible history; they are skipped (reported via
+ * onOrphanExit) instead of being fabricated into opposite-direction rounds.
  */
-export function buildTrades(executions: FlexExecution[]): BuiltTrade[] {
+export function buildTrades(executions: FlexExecution[], options?: BuildOptions): BuiltTrade[] {
   const bySymbol = new Map<string, FlexExecution[]>();
   for (const exec of executions) {
     const list = bySymbol.get(exec.symbol) ?? [];
@@ -236,7 +289,7 @@ export function buildTrades(executions: FlexExecution[]): BuiltTrade[] {
   const trades: BuiltTrade[] = [];
 
   for (const [, list] of bySymbol) {
-    list.sort((a, b) => a.executedAt.localeCompare(b.executedAt) || a.execId.localeCompare(b.execId));
+    list.sort(compareExecutions);
     let pos = 0;
     let current: Round | null = null;
 
@@ -245,9 +298,16 @@ export function buildTrades(executions: FlexExecution[]): BuiltTrade[] {
       const perUnitCommission = exec.quantity > 0 ? exec.commission / exec.quantity : 0;
       let splitIndex = 0;
 
-      while (remaining !== 0) {
+      while (Math.abs(remaining) > QTY_EPSILON) {
         if (pos === 0 || Math.sign(pos) === Math.sign(remaining)) {
-          // Opening or adding.
+          // Would open (or add to) a position.
+          if (pos === 0 && current === null && exec.openClose === "C") {
+            // Orphan exit: closes a position opened before the earliest
+            // visible execution. Skip rather than fabricate a reverse round.
+            options?.onOrphanExit?.(exec.symbol, Math.abs(remaining));
+            remaining = 0;
+            continue;
+          }
           if (current === null) {
             current = {
               importKey: splitIndex === 0 ? exec.execId : `${exec.execId}#${splitIndex}`,
@@ -269,7 +329,7 @@ export function buildTrades(executions: FlexExecution[]): BuiltTrade[] {
           current.entryValue += qty * exec.price;
           current.commission += qty * perUnitCommission;
           current.lastFillAt = exec.executedAt;
-          pos += remaining;
+          pos = snapZero(pos + remaining);
           remaining = 0;
         } else {
           // Reducing / closing.
@@ -280,8 +340,8 @@ export function buildTrades(executions: FlexExecution[]): BuiltTrade[] {
             current.commission += closeQty * perUnitCommission;
             current.lastFillAt = exec.executedAt;
           }
-          pos += Math.sign(remaining) * closeQty;
-          remaining -= Math.sign(remaining) * closeQty;
+          pos = snapZero(pos + Math.sign(remaining) * closeQty);
+          remaining = snapZero(remaining - Math.sign(remaining) * closeQty);
           if (pos === 0 && current) {
             trades.push(finalize(current, true));
             current = null;

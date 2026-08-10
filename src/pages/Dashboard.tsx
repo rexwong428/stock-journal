@@ -92,7 +92,12 @@ export default function Dashboard() {
                   </linearGradient>
                 </defs>
                 <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
-                <XAxis dataKey="date" tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} tickLine={false} />
+                <XAxis
+                  dataKey="date"
+                  tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }}
+                  tickLine={false}
+                  axisLine={false}
+                />
                 <YAxis
                   tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }}
                   tickLine={false}
@@ -101,6 +106,7 @@ export default function Dashboard() {
                   tickFormatter={(v: number) => formatUsd(v, { whole: true })}
                 />
                 <Tooltip
+                  cursor={{ stroke: "hsl(var(--border))" }}
                   formatter={(value) => [formatUsd(Number(value)), t("dash.cumulativePnl")]}
                   contentStyle={{
                     backgroundColor: "hsl(var(--popover))",

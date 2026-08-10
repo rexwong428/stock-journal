@@ -134,10 +134,41 @@ export function TradeFormDialog({
     return { ...derived, r };
   }, [form]);
 
-  const validate = (): TradeInsert | null => {
+  // Synced trades: prices/quantities/dates belong to the IB sync — only
+  // journal fields are editable, so re-syncs and edits can't fight.
+  const isSynced = trade?.source === "ib_flex";
+
+  const validate = (): TradeInsert | Partial<TradeInsert> | null => {
     const next: Partial<Record<keyof FormState, string>> = {};
     const required = t("form.required");
     const invalid = t("form.invalidNumber");
+
+    // Prices must be positive when provided (0 would book a fake total loss);
+    // commission may be 0.
+    const priceOptional: Array<keyof FormState> = ["initial_stop", "initial_target", "trailing_stop"];
+    for (const key of priceOptional) {
+      const v = parseNumber(form[key]);
+      if (v !== null && (Number.isNaN(v) || v <= 0)) next[key] = invalid;
+    }
+
+    if (isSynced && trade) {
+      setErrors(next);
+      if (Object.keys(next).length > 0) return null;
+      const stop = parseNumber(form.initial_stop);
+      const risk_amount =
+        stop !== null
+          ? Math.round(Math.abs(trade.entry_price - stop) * trade.quantity * 100) / 100
+          : null;
+      return {
+        strategy: form.strategy.trim() || null,
+        sector: form.sector.trim() || null,
+        initial_stop: stop,
+        initial_target: parseNumber(form.initial_target),
+        trailing_stop: parseNumber(form.trailing_stop),
+        risk_amount,
+        notes: form.notes.trim() || null,
+      };
+    }
 
     if (!form.symbol.trim()) next.symbol = required;
     if (!form.entry_date) next.entry_date = required;
@@ -150,23 +181,24 @@ export function TradeFormDialog({
     if (qty === null) next.quantity = required;
     else if (Number.isNaN(qty) || qty <= 0) next.quantity = invalid;
 
-    const numericOptional: Array<keyof FormState> = ["initial_stop", "initial_target", "trailing_stop", "exit_price", "commission"];
-    for (const key of numericOptional) {
-      const v = parseNumber(form[key]);
-      if (v !== null && (Number.isNaN(v) || v < 0)) next[key] = invalid;
-    }
-
     const exitPrice = parseNumber(form.exit_price);
+    if (exitPrice !== null && (Number.isNaN(exitPrice) || exitPrice <= 0)) next.exit_price = invalid;
+    const commissionValue = parseNumber(form.commission);
+    if (commissionValue !== null && (Number.isNaN(commissionValue) || commissionValue < 0)) next.commission = invalid;
+
     const hasExitDate = form.exit_date !== "";
-    const hasExitPrice = exitPrice !== null && !Number.isNaN(exitPrice);
+    const hasExitPrice = exitPrice !== null && !Number.isNaN(exitPrice) && exitPrice > 0;
     if (hasExitDate !== hasExitPrice) {
       next[hasExitDate ? "exit_price" : "exit_date"] = t("form.exitPairHint");
+    }
+    if (hasExitDate && form.entry_date && form.exit_date < form.entry_date) {
+      next.exit_date = t("form.exitAfterEntry");
     }
 
     setErrors(next);
     if (Object.keys(next).length > 0) return null;
 
-    const commission = parseNumber(form.commission) ?? 0;
+    const commission = commissionValue ?? 0;
     const stop = parseNumber(form.initial_stop);
     const derived = deriveManualTradeFields({
       direction: form.direction,
@@ -226,7 +258,7 @@ export function TradeFormDialog({
   const field = (
     key: keyof FormState,
     label: string,
-    props?: { type?: string; placeholder?: string; step?: string },
+    props?: { type?: string; placeholder?: string; step?: string; disabled?: boolean },
   ) => (
     <div className="space-y-1">
       <Label htmlFor={key} className="text-xs">
@@ -240,6 +272,7 @@ export function TradeFormDialog({
         value={form[key]}
         onChange={(e) => set(key)(e.target.value)}
         className="h-9"
+        disabled={props?.disabled}
       />
       {errors[key] && <p className="text-xs text-destructive">{errors[key]}</p>}
     </div>
@@ -253,11 +286,17 @@ export function TradeFormDialog({
             <DialogTitle>{trade ? t("trades.edit") : t("trades.add")}</DialogTitle>
           </DialogHeader>
 
+          {isSynced && (
+            <p className="rounded-md bg-muted px-3 py-2 text-xs text-muted-foreground">
+              {t("common.syncedReadOnly")}
+            </p>
+          )}
+
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-            {field("symbol", t("trade.symbol"), { placeholder: "AAPL" })}
+            {field("symbol", t("trade.symbol"), { placeholder: "AAPL", disabled: isSynced })}
             <div className="space-y-1">
               <Label className="text-xs">{t("trade.direction")}</Label>
-              <Select value={form.direction} onValueChange={(v) => set("direction")(v)}>
+              <Select value={form.direction} onValueChange={(v) => set("direction")(v)} disabled={isSynced}>
                 <SelectTrigger className="h-9">
                   <SelectValue />
                 </SelectTrigger>
@@ -269,7 +308,11 @@ export function TradeFormDialog({
             </div>
             <div className="space-y-1">
               <Label className="text-xs">{t("trade.account")}</Label>
-              <Select value={form.account_id || "none"} onValueChange={(v) => set("account_id")(v === "none" ? "" : v)}>
+              <Select
+                value={form.account_id || "none"}
+                onValueChange={(v) => set("account_id")(v === "none" ? "" : v)}
+                disabled={isSynced}
+              >
                 <SelectTrigger className="h-9">
                   <SelectValue />
                 </SelectTrigger>
@@ -284,17 +327,17 @@ export function TradeFormDialog({
               </Select>
             </div>
 
-            {field("entry_date", t("trade.entryDate"), { type: "date" })}
-            {field("entry_price", t("trade.entryPrice"), { type: "number", step: "0.01" })}
-            {field("quantity", t("trade.quantity"), { type: "number", step: "1" })}
+            {field("entry_date", t("trade.entryDate"), { type: "date", disabled: isSynced })}
+            {field("entry_price", t("trade.entryPrice"), { type: "number", step: "0.01", disabled: isSynced })}
+            {field("quantity", t("trade.quantity"), { type: "number", step: "1", disabled: isSynced })}
 
             {field("initial_stop", t("trade.initialStop"), { type: "number", step: "0.01" })}
             {field("initial_target", t("trade.initialTarget"), { type: "number", step: "0.01" })}
             {field("trailing_stop", t("trade.trailingStop"), { type: "number", step: "0.01" })}
 
-            {field("exit_date", t("trade.exitDate"), { type: "date" })}
-            {field("exit_price", t("trade.exitPrice"), { type: "number", step: "0.01" })}
-            {field("commission", t("trade.commission"), { type: "number", step: "0.01" })}
+            {field("exit_date", t("trade.exitDate"), { type: "date", disabled: isSynced })}
+            {field("exit_price", t("trade.exitPrice"), { type: "number", step: "0.01", disabled: isSynced })}
+            {field("commission", t("trade.commission"), { type: "number", step: "0.01", disabled: isSynced })}
 
             {field("strategy", t("trade.strategy"))}
             {field("sector", t("trade.sector"))}

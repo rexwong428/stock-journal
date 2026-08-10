@@ -34,12 +34,14 @@ const STATEMENT = `<FlexQueryResponse queryName="journal" type="AF">
 
 function exec(partial: Partial<FlexExecution> & Pick<FlexExecution, "execId" | "side" | "quantity" | "price">): FlexExecution {
   return {
+    tradeId: null,
     orderId: null,
     symbol: "AAPL",
     assetClass: "STK",
     currency: "USD",
     commission: 0,
     multiplier: 1,
+    openClose: null,
     executedAt: "2026-03-05T14:30:00.000Z",
     ...partial,
   };
@@ -54,6 +56,16 @@ describe("etToUtcIso", () => {
   });
   it("handles dashed dates and colon times", () => {
     expect(etToUtcIso("2026-08-06", "09:30:15")).toBe("2026-08-06T13:30:15.000Z");
+  });
+  it("uses EST before 2am on the March transition day and EDT after", () => {
+    // 2026-03-08 is the second Sunday of March.
+    expect(etToUtcIso("20260308", "003000")).toBe("2026-03-08T05:30:00.000Z"); // still EST
+    expect(etToUtcIso("20260308", "093000")).toBe("2026-03-08T13:30:00.000Z"); // EDT
+  });
+  it("uses EDT before the 2am November transition and EST after", () => {
+    // 2026-11-01 is the first Sunday of November.
+    expect(etToUtcIso("20261101", "003000")).toBe("2026-11-01T04:30:00.000Z"); // still EDT
+    expect(etToUtcIso("20261101", "093000")).toBe("2026-11-01T14:30:00.000Z"); // EST
   });
 });
 
@@ -90,6 +102,15 @@ describe("parseFlexResponse", () => {
     expect(buy.executedAt).toBe("2026-03-05T14:30:00.000Z"); // EST
     expect(sell.side).toBe("SELL");
     expect(sell.quantity).toBe(100);
+  });
+
+  it("skips zero-quantity oddities instead of poisoning the batch", () => {
+    const xml = `<FlexQueryResponse type="AF"><FlexStatements count="1"><FlexStatement>
+<Trades><Trade symbol="AAPL" assetCategory="STK" ibExecID="z1" buySell="BUY" quantity="0" tradePrice="10" tradeDate="20260305" levelOfDetail="EXECUTION" /></Trades>
+</FlexStatement></FlexStatements></FlexQueryResponse>`;
+    const r = parseFlexResponse(xml);
+    expect(r.executions).toHaveLength(0);
+    expect(r.skippedZeroQty).toBe(1);
   });
 });
 
@@ -168,5 +189,45 @@ describe("buildTrades", () => {
     ]);
     expect(trades).toHaveLength(2);
     expect(trades.every((t) => t.status === "open")).toBe(true);
+  });
+
+  it("closes fractional-share round trips despite float accumulation", () => {
+    const trades = buildTrades([
+      exec({ execId: "e1", side: "BUY", quantity: 0.1, price: 100, executedAt: "2026-03-05T14:30:00.000Z" }),
+      exec({ execId: "e2", side: "BUY", quantity: 0.2, price: 100, executedAt: "2026-03-06T14:30:00.000Z" }),
+      exec({ execId: "e3", side: "SELL", quantity: 0.3, price: 110, executedAt: "2026-03-07T14:30:00.000Z" }),
+    ]);
+    expect(trades).toHaveLength(1);
+    expect(trades[0].status).toBe("closed");
+    expect(trades[0].quantity).toBeCloseTo(0.3);
+    expect(trades[0].pnl).toBeCloseTo(3);
+  });
+
+  it("tie-breaks same-second fills by numeric tradeID, not execId", () => {
+    // Scalp: BUY then SELL in the same second; the sell's execId sorts first
+    // lexicographically but its tradeID is higher.
+    const trades = buildTrades([
+      exec({ execId: "ff-2", tradeId: "1001", side: "BUY", quantity: 100, price: 150, executedAt: "2026-03-05T15:00:00.000Z" }),
+      exec({ execId: "aa-1", tradeId: "1002", side: "SELL", quantity: 100, price: 150.1, executedAt: "2026-03-05T15:00:00.000Z" }),
+    ]);
+    expect(trades).toHaveLength(1);
+    expect(trades[0].direction).toBe("long");
+    expect(trades[0].pnl).toBeCloseTo(10);
+  });
+
+  it("skips orphan exits (close fills whose entry predates visible history)", () => {
+    const orphans: Array<[string, number]> = [];
+    const trades = buildTrades(
+      [exec({ execId: "e1", side: "SELL", quantity: 100, price: 110, openClose: "C" })],
+      { onOrphanExit: (symbol, qty) => orphans.push([symbol, qty]) },
+    );
+    expect(trades).toHaveLength(0);
+    expect(orphans).toEqual([["AAPL", 100]]);
+  });
+
+  it("still opens a short for unflagged sells from flat (no openClose data)", () => {
+    const trades = buildTrades([exec({ execId: "e1", side: "SELL", quantity: 100, price: 110 })]);
+    expect(trades).toHaveLength(1);
+    expect(trades[0].direction).toBe("short");
   });
 });
