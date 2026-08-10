@@ -21,9 +21,10 @@ import { Textarea } from "@/components/ui/textarea";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { formatR, formatUsd } from "@/lib/format";
+import { SECTORS, sectorLabel } from "@/lib/sectors";
 import { deriveManualTradeFields } from "@/services/stats";
 import { useAccounts } from "@/hooks/useAccounts";
-import { useDeleteTrade, useSaveTrade } from "@/hooks/useTrades";
+import { useDeleteTrade, useSaveTrade, useTrades } from "@/hooks/useTrades";
 import type { Trade, TradeDirection, TradeInsert } from "@/types/db";
 
 interface FormState {
@@ -97,18 +98,30 @@ export function TradeFormDialog({
   onOpenChange: (open: boolean) => void;
   trade: Trade | null; // null = create
 }) {
-  const { t } = useLanguage();
+  const { t, langPick } = useLanguage();
   const { data: accounts = [] } = useAccounts();
+  const { data: allTrades = [] } = useTrades();
   const saveTrade = useSaveTrade();
   const deleteTrade = useDeleteTrade();
   const [form, setForm] = useState<FormState>(EMPTY);
   const [errors, setErrors] = useState<Partial<Record<keyof FormState, string>>>({});
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [newStrategyMode, setNewStrategyMode] = useState(false);
+
+  // Dropdown options: every strategy the user has used before (plus the
+  // current trade's value so editing old data never loses it).
+  const strategyOptions = useMemo(() => {
+    const set = new Set<string>();
+    for (const tr of allTrades) if (tr.strategy) set.add(tr.strategy);
+    if (trade?.strategy) set.add(trade.strategy);
+    return [...set].sort((a, b) => a.localeCompare(b));
+  }, [allTrades, trade]);
 
   useEffect(() => {
     if (open) {
       setForm(trade ? fromTrade(trade) : EMPTY);
       setErrors({});
+      setNewStrategyMode(false);
     }
   }, [open, trade]);
 
@@ -339,8 +352,65 @@ export function TradeFormDialog({
             {field("exit_price", t("trade.exitPrice"), { type: "number", step: "0.01", disabled: isSynced })}
             {field("commission", t("trade.commission"), { type: "number", step: "0.01", disabled: isSynced })}
 
-            {field("strategy", t("trade.strategy"))}
-            {field("sector", t("trade.sector"))}
+            <div className="space-y-1">
+              <Label className="text-xs">{t("trade.strategy")}</Label>
+              {newStrategyMode ? (
+                <Input
+                  autoFocus
+                  className="h-9"
+                  placeholder={t("trade.strategyNewPlaceholder")}
+                  value={form.strategy}
+                  onChange={(e) => set("strategy")(e.target.value)}
+                  onBlur={() => {
+                    if (!form.strategy.trim()) setNewStrategyMode(false);
+                  }}
+                />
+              ) : (
+                <Select
+                  value={form.strategy || "none"}
+                  onValueChange={(v) => {
+                    if (v === "__new__") {
+                      set("strategy")("");
+                      setNewStrategyMode(true);
+                    } else {
+                      set("strategy")(v === "none" ? "" : v);
+                    }
+                  }}
+                >
+                  <SelectTrigger className="h-9">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="none">—</SelectItem>
+                    {strategyOptions.map((s) => (
+                      <SelectItem key={s} value={s}>
+                        {s}
+                      </SelectItem>
+                    ))}
+                    <SelectItem value="__new__">{t("trade.strategyNew")}</SelectItem>
+                  </SelectContent>
+                </Select>
+              )}
+            </div>
+            <div className="space-y-1">
+              <Label className="text-xs">{t("trade.sector")}</Label>
+              <Select
+                value={form.sector || "none"}
+                onValueChange={(v) => set("sector")(v === "none" ? "" : v)}
+              >
+                <SelectTrigger className="h-9">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none">—</SelectItem>
+                  {SECTORS.map((s) => (
+                    <SelectItem key={s.value} value={s.value}>
+                      {sectorLabel(s.value, langPick)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
             <div />
           </div>
 

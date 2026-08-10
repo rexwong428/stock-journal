@@ -7,21 +7,30 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { StatCard } from "@/components/StatCard";
 import { TradesTable } from "@/components/TradesTable";
 import { TradeFormDialog } from "@/components/TradeFormDialog";
+import { AccountOverview } from "@/components/AccountOverview";
+import { PositionSizeCalculator } from "@/components/PositionSizeCalculator";
+import { QuarterlyPerformance } from "@/components/QuarterlyPerformance";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { formatNumber, formatPercent, formatUsd } from "@/lib/format";
 import { computeStats, cumulativePnlSeries } from "@/services/stats";
 import { useTrades } from "@/hooks/useTrades";
+import { useProfile } from "@/hooks/useProfile";
 import type { Trade } from "@/types/db";
 
 export default function Dashboard() {
   const { t } = useLanguage();
   const { data: trades = [], isLoading } = useTrades();
+  const { data: profile } = useProfile();
   const [editing, setEditing] = useState<Trade | null>(null);
   const [formOpen, setFormOpen] = useState(false);
 
   const stats = useMemo(() => computeStats(trades), [trades]);
   const series = useMemo(() => cumulativePnlSeries(trades), [trades]);
   const recent = trades.slice(0, 5);
+  const currentYear = new Date().getFullYear();
+  const capital = profile?.capital ?? null;
+  const riskPct = profile?.risk_pct ?? 3;
+  const oneR = capital ? Math.round(capital * riskPct) / 100 : null;
 
   if (isLoading) {
     return (
@@ -46,6 +55,13 @@ export default function Dashboard() {
         >
           {t("trades.add")}
         </Button>
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-3">
+        <div className="lg:col-span-2">
+          <AccountOverview trades={trades} capital={capital} riskPct={riskPct} year={currentYear} />
+        </div>
+        <PositionSizeCalculator oneR={oneR} capital={capital} />
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -128,6 +144,8 @@ export default function Dashboard() {
           </CardContent>
         </Card>
       )}
+
+      <QuarterlyPerformance trades={trades} currentYear={currentYear} />
 
       <Card>
         <CardHeader className="flex flex-row items-center justify-between pb-2">

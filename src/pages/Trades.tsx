@@ -73,6 +73,7 @@ export default function Trades() {
           ) : (
             <TradesTable
               trades={filtered}
+              variant="full"
               emptyText={t("trades.empty")}
               onRowClick={(trade) => {
                 setEditing(trade);

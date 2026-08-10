@@ -50,6 +50,47 @@ export const translations = {
   "dash.noTrades": { en: "No trades yet — add your first trade to get started.", zh: "尚未有交易記錄——新增第一筆交易即可開始。" },
   "dash.viewAll": { en: "View all", zh: "查看全部" },
 
+  // Quarterly performance
+  "quarter.title": { en: "Quarterly performance", zh: "季度表現" },
+  "quarter.trades": { en: "Trades", zh: "交易數" },
+  "quarter.winRate": { en: "Win %", zh: "勝率" },
+  "quarter.avgWinR": { en: "Avg Win R", zh: "平均盈利 R" },
+  "quarter.avgWinUsd": { en: "Avg Win $", zh: "平均盈利 $" },
+  "quarter.avgLossR": { en: "Avg Lose R", zh: "平均虧損 R" },
+  "quarter.avgLossUsd": { en: "Avg Lose $", zh: "平均虧損 $" },
+  "quarter.pnl": { en: "P/L $", zh: "損益 $" },
+
+  // Account overview
+  "overview.title": { en: "Account overview", zh: "帳戶概覽" },
+  "overview.capital": { en: "Capital", zh: "本金" },
+  "overview.ytdPnl": { en: "YTD P/L", zh: "YTD 損益" },
+  "overview.cash": { en: "Cash", zh: "現金" },
+  "overview.positionsCost": { en: "Positions (cost)", zh: "持倉（成本）" },
+  "overview.pdd": { en: "PDD (all stops hit)", zh: "PDD（全部止損時）" },
+  "overview.expectancyUsd": { en: "Expectancy ($/trade)", zh: "期望值（每筆 $）" },
+  "overview.costBasisNote": {
+    en: "No live quotes yet — positions carried at entry cost",
+    zh: "尚未接入即時報價——持倉以成本價計算",
+  },
+  "overview.setCapital": {
+    en: "Set your capital in Settings to enable this panel",
+    zh: "請先在設定輸入本金以啟用此面板",
+  },
+  "overview.goSettings": { en: "Open Settings", zh: "前往設定" },
+  "overview.noStopSuffix": {
+    en: "open position(s) without a stop — excluded from PDD",
+    zh: "個持倉未設止損——不計入 PDD",
+  },
+
+  // 1R position sizing
+  "sizing.title": { en: "1R Position Sizing", zh: "1R 倉位計算" },
+  "sizing.sl": { en: "SL price", zh: "止損價" },
+  "sizing.shares": { en: "Position (shares)", zh: "倉位（股數）" },
+  "sizing.riskPerShare": { en: "Risk / share", zh: "每股風險" },
+  "sizing.riskUsd": { en: "Risk $", zh: "風險 $" },
+  "sizing.cost": { en: "Cost", zh: "成本" },
+  "sizing.ofCapital": { en: "of capital", zh: "佔本金" },
+
   // Trades
   "trades.title": { en: "Trades", zh: "交易記錄" },
   "trades.add": { en: "Add trade", zh: "新增交易" },
@@ -83,13 +124,18 @@ export const translations = {
   "trade.exitPrice": { en: "Exit price", zh: "離場價" },
   "trade.commission": { en: "Commission", zh: "佣金" },
   "trade.riskAmount": { en: "Risk $", zh: "風險金額" },
+  "trade.riskPct": { en: "Risk %", zh: "風險 %" },
   "trade.pnl": { en: "P/L", zh: "損益" },
+  "trade.pnlPct": { en: "P/L %", zh: "損益 %" },
   "trade.pnlR": { en: "P/L (R)", zh: "損益（R）" },
+  "trade.marketPrice": { en: "Market price", zh: "市價" },
   "trade.days": { en: "Days", zh: "持倉日數" },
   "trade.notes": { en: "Notes", zh: "筆記" },
   "trade.source": { en: "Source", zh: "來源" },
   "trade.sourceManual": { en: "Manual", zh: "手動" },
   "trade.sourceIb": { en: "IBKR", zh: "IBKR" },
+  "trade.strategyNew": { en: "＋ New strategy…", zh: "＋ 新增策略…" },
+  "trade.strategyNewPlaceholder": { en: "Name the new strategy", zh: "輸入新策略名稱" },
 
   // Form validation / hints
   "form.required": { en: "Required", zh: "必填" },
@@ -107,6 +153,9 @@ export const translations = {
   "settings.themeLight": { en: "Light", zh: "淺色" },
   "settings.themeDark": { en: "Dark", zh: "深色" },
   "settings.themeSystem": { en: "System", zh: "跟隨系統" },
+  "settings.capital": { en: "Capital (USD)", zh: "本金（USD）" },
+  "settings.riskPct": { en: "Risk per trade % (1R)", zh: "每筆風險 %（1R）" },
+  "settings.saved": { en: "Settings saved", zh: "設定已儲存" },
   "settings.accounts": { en: "Trading accounts", zh: "交易帳戶" },
   "settings.accountName": { en: "Account name", zh: "帳戶名稱" },
   "settings.broker": { en: "Broker", zh: "券商" },

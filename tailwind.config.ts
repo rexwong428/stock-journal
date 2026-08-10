@@ -36,6 +36,9 @@ export default {
           foreground: "hsl(var(--loss-foreground))",
           muted: "hsl(var(--loss-muted))",
         },
+        warning: {
+          DEFAULT: "hsl(var(--warning))",
+        },
         primary: {
           DEFAULT: "hsl(var(--primary))",
           foreground: "hsl(var(--primary-foreground))",

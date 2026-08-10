@@ -36,6 +36,8 @@
     --loss-foreground: 0 0% 100%;
     --loss-muted: 0 65% 95%;
 
+    --warning: 32 95% 38%;
+
     --border: 220 14% 88%;
     --input: 220 14% 88%;
     --ring: 235 65% 52%;
@@ -75,6 +77,8 @@
     --loss: 0 78% 64%;
     --loss-foreground: 0 60% 10%;
     --loss-muted: 0 40% 16%;
+
+    --warning: 43 90% 58%;
 
     --border: 222 14% 20%;
     --input: 222 14% 22%;

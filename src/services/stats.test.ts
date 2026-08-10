@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { computeStats, cumulativePnlSeries, deriveManualTradeFields, tradeR } from "./stats";
+import {
+  computeAccountOverview,
+  computeStats,
+  cumulativePnlSeries,
+  deriveManualTradeFields,
+  positionSize,
+  quarterlyStats,
+  tradeR,
+  tradeYears,
+} from "./stats";
 import type { Trade } from "@/types/db";
 
 function makeTrade(partial: Partial<Trade>): Trade {
@@ -98,6 +107,112 @@ describe("cumulativePnlSeries", () => {
       { date: "2026-01-15", cumPnl: 100 },
       { date: "2026-02-01", cumPnl: 50 },
     ]);
+  });
+});
+
+describe("quarterlyStats", () => {
+  it("buckets closed trades by exit-date quarter with a YTD row", () => {
+    const trades = [
+      makeTrade({ id: "a", exit_date: "2026-02-10", pnl: 100, risk_amount: 50 }),
+      makeTrade({ id: "b", exit_date: "2026-08-08", pnl: -127, risk_amount: 124.5 }),
+      makeTrade({ id: "c", exit_date: "2026-09-01", pnl: -50, risk_amount: 50 }),
+      makeTrade({ id: "d", exit_date: "2025-12-01", pnl: 999 }), // other year
+      makeTrade({ id: "e", status: "open", pnl: null, exit_date: null, exit_price: null }),
+    ];
+    const rows = quarterlyStats(trades, 2026);
+    expect(rows.map((r) => r.label)).toEqual(["Q1", "Q2", "Q3", "Q4", "YTD"]);
+    expect(rows[0].trades).toBe(1);
+    expect(rows[0].pnl).toBe(100);
+    expect(rows[1].trades).toBe(0);
+    expect(rows[2].trades).toBe(2);
+    expect(rows[2].pnl).toBeCloseTo(-177);
+    expect(rows[2].avgLossR).toBeCloseTo((127 / 124.5 + 1) / 2, 2);
+    const ytd = rows[4];
+    expect(ytd.trades).toBe(3);
+    expect(ytd.winRate).toBeCloseTo(1 / 3);
+    expect(ytd.pnl).toBeCloseTo(-77);
+  });
+
+  it("lists trade years descending including the current year", () => {
+    const trades = [
+      makeTrade({ id: "a", exit_date: "2025-12-01" }),
+      makeTrade({ id: "b", exit_date: "2024-02-01" }),
+    ];
+    expect(tradeYears(trades, 2026)).toEqual([2026, 2025, 2024]);
+  });
+});
+
+describe("computeAccountOverview", () => {
+  it("computes cash/NAV/PDD at cost basis (spreadsheet semantics)", () => {
+    const trades = [
+      makeTrade({ id: "a", pnl: -178.05, exit_date: "2026-08-08", risk_amount: 124.5 }),
+      makeTrade({
+        id: "b",
+        status: "open",
+        pnl: null,
+        exit_date: null,
+        exit_price: null,
+        entry_price: 50,
+        quantity: 20,
+        risk_amount: 100,
+      }),
+    ];
+    const o = computeAccountOverview(trades, 10000, 3, 2026);
+    expect(o.oneR).toBe(300);
+    expect(o.realizedAll).toBeCloseTo(-178.05);
+    expect(o.realizedYtd).toBeCloseTo(-178.05);
+    expect(o.openLongCost).toBeCloseTo(1000);
+    expect(o.cash).toBeCloseTo(10000 - 178.05 - 1000);
+    expect(o.nav).toBeCloseTo(10000 - 178.05);
+    expect(o.pdd).toBeCloseTo(100);
+    expect(o.pddNav).toBeCloseTo(10000 - 178.05 - 100);
+    expect(o.pddPct).toBeCloseTo(100 / 9821.95);
+    expect(o.openWithoutStop).toBe(0);
+    expect(o.expectancyUsd).toBeCloseTo(-178.05);
+  });
+
+  it("short proceeds add to cash and net against equity", () => {
+    const trades = [
+      makeTrade({
+        id: "s",
+        status: "open",
+        direction: "short",
+        pnl: null,
+        exit_date: null,
+        exit_price: null,
+        entry_price: 100,
+        quantity: 10,
+        risk_amount: null,
+        initial_stop: null,
+      }),
+    ];
+    const o = computeAccountOverview(trades, 10000, 3, 2026);
+    expect(o.cash).toBeCloseTo(11000);
+    expect(o.equityCost).toBeCloseTo(-1000);
+    expect(o.nav).toBeCloseTo(10000);
+    expect(o.openWithoutStop).toBe(1);
+  });
+});
+
+describe("positionSize", () => {
+  it("reproduces the sheet's 1R sizing (entry 15, SL 14, 1R 300)", () => {
+    const p = positionSize(15, 14, 300, 10000);
+    expect(p).not.toBeNull();
+    expect(p!.shares).toBe(300);
+    expect(p!.riskAmount).toBeCloseTo(300);
+    expect(p!.cost).toBeCloseTo(4500);
+    expect(p!.capitalPct).toBeCloseTo(0.45);
+  });
+
+  it("floors fractional share counts", () => {
+    const p = positionSize(75.96, 74.3, 300, 10000);
+    expect(p!.shares).toBe(Math.floor(300 / 1.66));
+  });
+
+  it("rejects degenerate inputs", () => {
+    expect(positionSize(15, 15, 300, 10000)).toBeNull();
+    expect(positionSize(0, 14, 300, 10000)).toBeNull();
+    expect(positionSize(15, 14, 0, 10000)).toBeNull();
   });
 });
 

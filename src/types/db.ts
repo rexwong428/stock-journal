@@ -11,6 +11,8 @@ export interface Profile {
   display_name: string | null;
   language: string;
   base_currency: string;
+  capital: number | null;
+  risk_pct: number;
   created_at: string;
   updated_at: string;
 }
