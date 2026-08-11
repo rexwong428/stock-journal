@@ -30,6 +30,7 @@ interface TradeRow {
   option_expiry: string | null;
   option_strike: number | null;
   option_right: string | null;
+  exit_legs: Array<{ qty: number }> | null;
   direction: "long" | "short";
   status: "open" | "closed";
   entry_price: number;
@@ -262,7 +263,7 @@ Deno.serve(async (req) => {
     const trades = await readAll<TradeRow>((from, to) =>
       service
         .from("trades")
-        .select("user_id, account_id, symbol, asset_class, multiplier, option_expiry, option_strike, option_right, direction, status, entry_price, quantity, pnl")
+        .select("user_id, account_id, symbol, asset_class, multiplier, option_expiry, option_strike, option_right, direction, status, entry_price, quantity, pnl, exit_legs")
         .order("id", { ascending: true })
         .range(from, to),
     );
@@ -384,9 +385,15 @@ Deno.serve(async (req) => {
       const userTrades = trades.filter((t) => t.user_id === profile.id);
       if (userTrades.length === 0) continue;
 
-      const realizedCum = userTrades
-        .filter((t) => t.status === "closed" && t.pnl !== null)
-        .reduce((acc, t) => acc + Number(t.pnl), 0);
+      // Closed P/L plus the realized portion carried on partially exited
+      // open trades.
+      const realizedCum =
+        userTrades
+          .filter((t) => t.status === "closed" && t.pnl !== null)
+          .reduce((acc, t) => acc + Number(t.pnl), 0) +
+        userTrades
+          .filter((t) => t.status === "open")
+          .reduce((acc, t) => acc + (t.pnl !== null ? Number(t.pnl) : 0), 0);
 
       let openLongCost = 0;
       let shortProceeds = 0;
@@ -394,13 +401,15 @@ Deno.serve(async (req) => {
       let unrealized = 0;
       for (const t of userTrades.filter((tr) => tr.status === "open")) {
         const mult = Number(t.multiplier) || 1;
-        const cost = Number(t.entry_price) * Number(t.quantity) * mult;
+        const exited = (t.exit_legs ?? []).reduce((acc, l) => acc + Number(l.qty), 0);
+        const remainingShares = Math.max(0, Number(t.quantity) - exited);
+        const cost = Number(t.entry_price) * remainingShares * mult;
         const dir = t.direction === "long" ? 1 : -1;
         if (dir === 1) openLongCost += cost;
         else shortProceeds += cost;
         const key = quoteKeyOf(t);
         const price = key !== null ? prices.get(key) : undefined;
-        const marketValue = price !== undefined ? price * Number(t.quantity) * mult : cost;
+        const marketValue = price !== undefined ? price * remainingShares * mult : cost;
         equityMarket += dir * marketValue;
         if (price !== undefined) unrealized += dir * (marketValue - cost);
       }

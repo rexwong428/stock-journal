@@ -23,6 +23,19 @@ export function tradeR(trade: Pick<Trade, "pnl" | "risk_amount">): number | null
   return trade.pnl / trade.risk_amount;
 }
 
+/** Shares already scaled out of an (open or closed) position. */
+export function exitedQty(trade: Pick<Trade, "exit_legs">): number {
+  return (trade.exit_legs ?? []).reduce((acc, l) => acc + l.qty, 0);
+}
+
+/** Shares still held: total entered − scaled out (0 for closed trades). */
+export function remainingQty(
+  trade: Pick<Trade, "status" | "quantity" | "exit_legs">,
+): number {
+  if (trade.status === "closed") return 0;
+  return Math.max(0, trade.quantity - exitedQty(trade));
+}
+
 export function computeStats(trades: Trade[]): TradeStats {
   const closed = trades.filter((t) => t.status === "closed" && t.pnl !== null);
   const openCount = trades.filter((t) => t.status === "open").length;
@@ -159,12 +172,17 @@ export function computeAccountOverview(
   const closed = trades.filter((t) => t.status === "closed" && t.pnl !== null);
   const open = trades.filter((t) => t.status === "open");
 
-  const realizedAll = closed.reduce((acc, t) => acc + (t.pnl as number), 0);
-  const realizedYtd = closed
-    .filter((t) => t.exit_date?.startsWith(String(year)))
-    .reduce((acc, t) => acc + (t.pnl as number), 0);
+  // Partially exited open trades carry their realized portion in pnl.
+  const openRealized = open.reduce((acc, t) => acc + (t.pnl ?? 0), 0);
+  const realizedAll = closed.reduce((acc, t) => acc + (t.pnl as number), 0) + openRealized;
+  const realizedYtd =
+    closed
+      .filter((t) => t.exit_date?.startsWith(String(year)))
+      .reduce((acc, t) => acc + (t.pnl as number), 0) + openRealized;
 
-  const notional = (t: Trade) => t.entry_price * t.quantity * (t.multiplier ?? 1);
+  // Open positions are valued on the REMAINING shares (scale-outs freed
+  // their cost back into cash and realized their P/L into pnl).
+  const notional = (t: Trade) => t.entry_price * remainingQty(t) * (t.multiplier ?? 1);
   const openLongCost = open.filter((t) => t.direction === "long").reduce((acc, t) => acc + notional(t), 0);
   const openShortProceeds = open.filter((t) => t.direction === "short").reduce((acc, t) => acc + notional(t), 0);
 
@@ -185,7 +203,7 @@ export function computeAccountOverview(
     const key = tradeQuoteKey(t);
     const price = key !== null ? prices?.get(key) : undefined;
     if (price !== undefined && price > 0) {
-      const marketValue = price * t.quantity * (t.multiplier ?? 1);
+      const marketValue = price * remainingQty(t) * (t.multiplier ?? 1);
       equityMarket += dir * marketValue;
       unrealized += dir * (marketValue - cost);
       pricedOpenCount += 1;
@@ -195,7 +213,10 @@ export function computeAccountOverview(
   }
   const navMarket = cash + equityMarket;
 
-  const pdd = open.reduce((acc, t) => acc + (t.risk_amount ?? 0), 0);
+  const pdd = open.reduce((acc, t) => {
+    const frac = t.quantity > 0 ? remainingQty(t) / t.quantity : 0;
+    return acc + (t.risk_amount ?? 0) * frac;
+  }, 0);
   const openWithoutStop = open.filter((t) => !t.risk_amount).length;
 
   return {

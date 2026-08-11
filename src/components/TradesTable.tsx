@@ -5,7 +5,7 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import { daysBetween, formatDate, formatNumber, formatPercent, formatR, formatUsd } from "@/lib/format";
 import { sectorLabel } from "@/lib/sectors";
 import { useSymbolPrices } from "@/hooks/usePrices";
-import { tradeR } from "@/services/stats";
+import { remainingQty, tradeR } from "@/services/stats";
 import { tradeQuoteKey } from "@/lib/quotes";
 import type { Trade } from "@/types/db";
 import { cn } from "@/lib/utils";
@@ -110,15 +110,19 @@ export function TradesTable({
             const marketPrice = isOpen && quoteKey !== null ? prices?.get(quoteKey) ?? null : null;
             const mult = trade.multiplier ?? 1;
             const entryCost = trade.entry_price * trade.quantity * mult;
-            // Open + priced positions show mark-to-market P/L (like the
-            // spreadsheet's Market Price column); closed trades show realized.
+            // Closed: realized. Open: realized-so-far (scale-outs) plus
+            // mark-to-market on the REMAINING shares when a quote exists.
             const dir = trade.direction === "long" ? 1 : -1;
-            const displayPnl =
-              trade.pnl !== null
-                ? trade.pnl
-                : marketPrice !== null
-                  ? Math.round((marketPrice - trade.entry_price) * dir * trade.quantity * mult * 100) / 100
-                  : null;
+            const remaining = remainingQty(trade);
+            const unrealized =
+              isOpen && marketPrice !== null
+                ? Math.round((marketPrice - trade.entry_price) * dir * remaining * mult * 100) / 100
+                : null;
+            const displayPnl = !isOpen
+              ? trade.pnl
+              : trade.pnl !== null || unrealized !== null
+                ? Math.round(((trade.pnl ?? 0) + (unrealized ?? 0)) * 100) / 100
+                : null;
             const r = tradeR({ pnl: displayPnl, risk_amount: trade.risk_amount });
             const days = daysBetween(
               trade.entry_date,
@@ -168,7 +172,14 @@ export function TradesTable({
                 </TableCell>
                 <TableCell className={cn("whitespace-nowrap", g("entry"))}>{formatDate(trade.entry_date)}</TableCell>
                 <TableCell className={cn("text-right font-stat", g("entry"))}>{formatUsd(trade.entry_price)}</TableCell>
-                <TableCell className={cn("text-right font-stat", g("entry"))}>{formatNumber(trade.quantity, 4)}</TableCell>
+                <TableCell className={cn("text-right font-stat whitespace-nowrap", g("entry"))}>
+                  {formatNumber(trade.quantity, 4)}
+                  {isOpen && remaining < trade.quantity && (
+                    <span className="ml-1 text-[11px] text-muted-foreground">
+                      ({t("trade.remaining")} {formatNumber(remaining, 4)})
+                    </span>
+                  )}
+                </TableCell>
                 {full && (
                   <>
                     <TableCell className={cn("text-right font-stat", TINT.entry)}>{num(trade.initial_stop, formatUsd)}</TableCell>

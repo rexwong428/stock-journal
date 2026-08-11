@@ -121,6 +121,7 @@ export interface Trade {
   option_strike: number | null;
   option_right: "C" | "P" | null;
   entry_legs: TradeLeg[] | null;
+  exit_legs: TradeLeg[] | null;
   direction: TradeDirection;
   status: TradeStatus;
   strategy: string | null;
@@ -154,6 +155,7 @@ export interface TradeInsert {
   option_strike?: number | null;
   option_right?: "C" | "P" | null;
   entry_legs?: TradeLeg[] | null;
+  exit_legs?: TradeLeg[] | null;
   direction: TradeDirection;
   status: TradeStatus;
   strategy?: string | null;
