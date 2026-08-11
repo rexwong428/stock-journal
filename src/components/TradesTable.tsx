@@ -108,7 +108,7 @@ export function TradesTable({
                           : "border-loss/40 text-loss",
                       )}
                     >
-                      {trade.direction === "long" ? t("trade.long") : t("trade.short")}
+                      {trade.direction === "long" ? t("trade.longBadge") : t("trade.shortBadge")}
                     </Badge>
                   </div>
                 </TableCell>

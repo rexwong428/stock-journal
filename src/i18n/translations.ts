@@ -175,6 +175,8 @@ export const translations = {
   "trade.direction": { en: "Direction", zh: "方向" },
   "trade.long": { en: "Long", zh: "做多" },
   "trade.short": { en: "Short", zh: "做空" },
+  "trade.longBadge": { en: "Long", zh: "多" },
+  "trade.shortBadge": { en: "Short", zh: "空" },
   "trade.status": { en: "Status", zh: "狀態" },
   "trade.strategy": { en: "Strategy", zh: "策略" },
   "trade.sector": { en: "Sector", zh: "板塊" },
