@@ -18,12 +18,12 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { RefreshCw } from "lucide-react";
-import { toast } from "sonner";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { formatNumber, formatPercent, formatUsd } from "@/lib/format";
 import { computeStats } from "@/services/stats";
 import { useAccounts } from "@/hooks/useAccounts";
-import { useNavSnapshots, useRefreshPrices, useSymbolPrices } from "@/hooks/usePrices";
+import { useNavSnapshots, useQuotesUpdatedAt, useSymbolPrices } from "@/hooks/usePrices";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useTrades } from "@/hooks/useTrades";
 import { useProfile } from "@/hooks/useProfile";
 import type { Trade } from "@/types/db";
@@ -37,7 +37,7 @@ export default function Dashboard() {
   const { data: profile } = useProfile();
   const { data: prices } = useSymbolPrices();
   const { data: snapshots = [] } = useNavSnapshots();
-  const refreshPrices = useRefreshPrices();
+  const { data: quotesUpdatedAt } = useQuotesUpdatedAt();
   const [editing, setEditing] = useState<Trade | null>(null);
   const [formOpen, setFormOpen] = useState(false);
   const [accountId, setAccountId] = useState<string>(() => localStorage.getItem(ACCOUNT_FILTER_KEY) ?? "all");
@@ -100,22 +100,31 @@ export default function Dashboard() {
           )}
         </div>
         <div className="flex items-center gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={refreshPrices.isPending}
-            onClick={async () => {
-              try {
-                const result = await refreshPrices.mutateAsync();
-                toast.success(`${t("dash.pricesRefreshed")} (${result.refreshed})`);
-              } catch (e) {
-                toast.error(`${t("common.error")}: ${e instanceof Error ? e.message : ""}`);
-              }
-            }}
-          >
-            <RefreshCw className={refreshPrices.isPending ? "h-4 w-4 animate-spin" : "h-4 w-4"} />
-            {t("dash.refreshPrices")}
-          </Button>
+          <div className="text-right">
+            <Tooltip>
+              <TooltipTrigger asChild>
+                {/* Quotes refresh automatically after each US close; the
+                    button stays visible but inert so the cadence is clear. */}
+                <span tabIndex={0}>
+                  <Button variant="outline" size="sm" disabled>
+                    <RefreshCw className="h-4 w-4" />
+                    {t("dash.refreshPrices")}
+                  </Button>
+                </span>
+              </TooltipTrigger>
+              <TooltipContent>{t("dash.quotesAuto")}</TooltipContent>
+            </Tooltip>
+            <p className="mt-0.5 text-[10px] text-muted-foreground">
+              {quotesUpdatedAt
+                ? `${t("dash.quotesUpdatedAt")} ${new Date(quotesUpdatedAt).toLocaleString(undefined, {
+                    month: "2-digit",
+                    day: "2-digit",
+                    hour: "2-digit",
+                    minute: "2-digit",
+                  })}`
+                : t("dash.quotesNever")}
+            </p>
+          </div>
           <Button
             size="sm"
             onClick={() => {

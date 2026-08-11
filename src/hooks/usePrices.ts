@@ -16,6 +16,25 @@ export function useSymbolPrices() {
   });
 }
 
+/** When the quote cache was last written (the nightly job's timestamp). */
+export function useQuotesUpdatedAt() {
+  const { user } = useAuth();
+  return useQuery({
+    queryKey: ["symbol-prices-updated-at"],
+    enabled: !!user,
+    queryFn: async (): Promise<string | null> => {
+      const { data, error } = await supabase
+        .from("symbol_prices")
+        .select("updated_at")
+        .order("updated_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (error) throw error;
+      return data?.updated_at ?? null;
+    },
+  });
+}
+
 export function useNavSnapshots() {
   const { user } = useAuth();
   return useQuery({
