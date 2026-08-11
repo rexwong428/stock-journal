@@ -6,6 +6,8 @@
 //   {action:"fetch", max?:20}    pull up to `max` missing trading days
 //   {action:"compute"}           recompute all breadth rows from stored days
 //   {action:"daily"}             cron entry: fetch stragglers + compute
+//   {action:"spx", range?}       (re)pull S&P 500 index closes from Yahoo
+//   {action:"census", market, type, pages?}  count a Polygon ticker type
 //
 // Polygon free tier: 5 req/min → every remote call is followed by a 13s sleep.
 
@@ -49,20 +51,46 @@ async function readAll<T>(query: (from: number, to: number) => PromiseLike<{ dat
   return all;
 }
 
-async function refreshUniverse(service: SupabaseClient, polyKey: string) {
-  // Worden-style universe: US common stocks + ADR commons.
+// Worden-style universe: TC2000's ~6.5k "Common Stocks" list = listed US
+// common stocks + ADR commons on any tape, including OTC-traded ADRs
+// (TCEHY, NSRGY, …). Membership lists every OTC ADR (~2k), but the reported
+// 股票總數 counts members with a bar that day, so dormant programs drop out
+// naturally and the liquidity filter still guards the indicator math.
+const UNIVERSE_SOURCES: Array<{ market: string; type: string }> = [
+  { market: "stocks", type: "CS" },
+  { market: "stocks", type: "ADRC" },
+  { market: "otc", type: "ADRC" },
+];
+
+// requireCik: keep only SEC-registered names (cik present) — used for OTC
+// ADRs, where that roughly separates sponsored programs from the gray market.
+async function pageTickers(
+  polyKey: string,
+  market: string,
+  type: string,
+  maxPages: number,
+  requireCik = false,
+): Promise<string[]> {
   const tickers: string[] = [];
-  for (const type of ["CS", "ADRC"]) {
-    let url =
-      `https://api.polygon.io/v3/reference/tickers?market=stocks&type=${type}&active=true&limit=1000&apiKey=${polyKey}`;
-    for (let page = 0; page < 12 && url; page++) {
-      const resp = await fetch(url);
-      if (!resp.ok) throw new Error(`polygon tickers HTTP ${resp.status}`);
-      const data = await resp.json();
-      for (const r of data?.results ?? []) if (r?.ticker) tickers.push(r.ticker);
-      url = data?.next_url ? `${data.next_url}&apiKey=${polyKey}` : "";
-      await sleep(POLY_GAP_MS);
+  let url =
+    `https://api.polygon.io/v3/reference/tickers?market=${market}&type=${type}&active=true&limit=1000&apiKey=${polyKey}`;
+  for (let page = 0; page < maxPages && url; page++) {
+    const resp = await fetch(url);
+    if (!resp.ok) throw new Error(`polygon tickers ${market}/${type} HTTP ${resp.status}`);
+    const data = await resp.json();
+    for (const r of data?.results ?? []) {
+      if (r?.ticker && (!requireCik || r?.cik)) tickers.push(r.ticker);
     }
+    url = data?.next_url ? `${data.next_url}&apiKey=${polyKey}` : "";
+    await sleep(POLY_GAP_MS);
+  }
+  return tickers;
+}
+
+async function refreshUniverse(service: SupabaseClient, polyKey: string) {
+  const tickers: string[] = [];
+  for (const src of UNIVERSE_SOURCES) {
+    tickers.push(...(await pageTickers(polyKey, src.market, src.type, 12)));
   }
   if (tickers.length < 1000) throw new Error(`universe suspiciously small: ${tickers.length}`);
   await service.from("market_universe").delete().neq("ticker", "");
@@ -73,6 +101,44 @@ async function refreshUniverse(service: SupabaseClient, polyKey: string) {
     if (error) throw new Error(error.message);
   }
   return tickers.length;
+}
+
+// S&P 500 index closes (the sheet's S&P column) — Yahoo's keyless chart API,
+// since Polygon's free tier carries no index data. Stored in market_closes
+// under '^GSPC': the caret avoids colliding with NYSE:SPX (a real stock), and
+// the ticker is absent from market_universe so indicator math never sees it.
+async function fetchSpx(service: SupabaseClient, range = "1y"): Promise<number> {
+  const resp = await fetch(
+    `https://query1.finance.yahoo.com/v8/finance/chart/%5EGSPC?interval=1d&range=${encodeURIComponent(range)}`,
+    { headers: { "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36" } },
+  );
+  if (!resp.ok) throw new Error(`yahoo ^GSPC HTTP ${resp.status}`);
+  const data = await resp.json();
+  const result = data?.chart?.result?.[0];
+  const stamps: number[] = result?.timestamp ?? [];
+  const closes: Array<number | null> = result?.indicators?.quote?.[0]?.close ?? [];
+  const days = await readAll<{ trade_date: string }>((from, to) =>
+    service.from("market_daily").select("trade_date").order("trade_date", { ascending: true }).range(from, to),
+  );
+  const tracked = new Set(days.map((r) => r.trade_date.slice(0, 10)));
+  const fmt = new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" });
+  // Keyed by date (last bar wins): Yahoo can emit two bars for one session,
+  // and duplicate keys in a single upsert batch are a Postgres error.
+  const byDate = new Map<string, number>();
+  for (let i = 0; i < stamps.length; i++) {
+    const close = Number(closes[i]);
+    if (!(close > 0)) continue;
+    const date = fmt.format(new Date(stamps[i] * 1000));
+    // Only sessions Polygon has finalized — presence in market_daily is the
+    // "day is complete" signal, so a live mid-session Yahoo bar never lands.
+    if (tracked.has(date)) byDate.set(date, Math.round(close * 100) / 100);
+  }
+  const rows = [...byDate].map(([trade_date, close]) => ({ trade_date, ticker: "^GSPC", close }));
+  if (rows.length) {
+    const { error } = await service.from("market_closes").upsert(rows);
+    if (error) throw new Error(error.message);
+  }
+  return rows.length;
 }
 
 async function loadBasketTickers(service: SupabaseClient): Promise<Set<string>> {
@@ -110,11 +176,19 @@ async function fetchMissingDays(service: SupabaseClient, polyKey: string, max: n
   const missing = wanted.filter((d) => !have.has(d));
 
   const basketSet = await loadBasketTickers(service);
+  // include_otc pulls OTC tapes too (for the ADR members); keep only tickers
+  // we track so the ~10k of unrelated OTC paper never lands in market_daily.
+  const universeRows = await readAll<{ ticker: string }>((from, to) =>
+    service.from("market_universe").select("ticker").order("ticker", { ascending: true }).range(from, to),
+  );
+  const keep = new Set(universeRows.map((r) => r.ticker));
+  keep.add("SPY");
+  for (const t of basketSet) keep.add(t);
   let fetched = 0;
   let notReady = 0;
   for (const date of missing.slice(0, max)) {
     const resp = await fetch(
-      `https://api.polygon.io/v2/aggs/grouped/locale/us/market/stocks/${date}?adjusted=true&apiKey=${polyKey}`,
+      `https://api.polygon.io/v2/aggs/grouped/locale/us/market/stocks/${date}?adjusted=true&include_otc=true&apiKey=${polyKey}`,
     );
     if (resp.status === 429) {
       await sleep(POLY_GAP_MS);
@@ -125,7 +199,7 @@ async function fetchMissingDays(service: SupabaseClient, polyKey: string, max: n
     const closes: Record<string, number> = {};
     const volumes: Record<string, number> = {};
     for (const bar of data?.results ?? []) {
-      if (bar?.T && Number(bar.c) > 0) {
+      if (bar?.T && keep.has(bar.T) && Number(bar.c) > 0) {
         closes[bar.T] = Number(bar.c);
         if (Number(bar.v) > 0) volumes[bar.T] = Number(bar.v);
       }
@@ -161,6 +235,91 @@ Deno.serve(async (req) => {
     if (action === "universe") {
       const count = await refreshUniverse(service, polyKey);
       return json({ universe: count });
+    }
+    if (action === "census") {
+      const market = String(body?.market ?? "stocks");
+      const type = String(body?.type ?? "CS");
+      const requireCik = Boolean(body?.requireCik);
+      const tickers = await pageTickers(polyKey, market, type, Math.min(Number(body?.pages ?? 10), 12), requireCik);
+      return json({ market, type, requireCik, count: tickers.length });
+    }
+    if (action === "refetch") {
+      // Re-ingest specific days in place (idempotent upserts, no deletes) —
+      // used when universe membership widens, so already-stored days gain
+      // bars for the new members and compute can restate their counts.
+      const dates: string[] = Array.isArray(body?.dates) ? body.dates.slice(0, 8) : [];
+      const basketSet = await loadBasketTickers(service);
+      const universeRows = await readAll<{ ticker: string }>((from, to) =>
+        service.from("market_universe").select("ticker").order("ticker", { ascending: true }).range(from, to),
+      );
+      const keep = new Set(universeRows.map((r) => r.ticker));
+      keep.add("SPY");
+      for (const t of basketSet) keep.add(t);
+      const out: Record<string, number> = {};
+      for (const date of dates) {
+        const resp = await fetch(
+          `https://api.polygon.io/v2/aggs/grouped/locale/us/market/stocks/${date}?adjusted=true&include_otc=true&apiKey=${polyKey}`,
+        );
+        if (!resp.ok) {
+          out[date] = -resp.status;
+          await sleep(POLY_GAP_MS);
+          continue;
+        }
+        const data = await resp.json();
+        const closes: Record<string, number> = {};
+        const volumes: Record<string, number> = {};
+        for (const bar of data?.results ?? []) {
+          if (bar?.T && keep.has(bar.T) && Number(bar.c) > 0) {
+            closes[bar.T] = Number(bar.c);
+            if (Number(bar.v) > 0) volumes[bar.T] = Number(bar.v);
+          }
+        }
+        const { error: e1 } = await service.from("market_daily").upsert({ trade_date: date, closes, volumes });
+        if (e1) throw new Error(e1.message);
+        await upsertBasketBars(service, basketSet, date, data?.results ?? []);
+        const rows = Object.entries(closes).map(([ticker, close]) => ({
+          trade_date: date,
+          ticker,
+          close,
+          volume: volumes[ticker] ?? null,
+        }));
+        for (let i = 0; i < rows.length; i += 1000) {
+          const { error } = await service.from("market_closes").upsert(rows.slice(i, i + 1000));
+          if (error) throw new Error(error.message);
+        }
+        out[date] = rows.length;
+        await sleep(POLY_GAP_MS);
+      }
+      return json({ refetched: out });
+    }
+    if (action === "grouped-test") {
+      // Diagnostic: what would 股票總數 read for this date under the current
+      // universe membership? Nothing is stored.
+      const date = String(body?.date ?? "");
+      const resp = await fetch(
+        `https://api.polygon.io/v2/aggs/grouped/locale/us/market/stocks/${date}?adjusted=true&include_otc=true&apiKey=${polyKey}`,
+      );
+      if (!resp.ok) return json({ error: `grouped HTTP ${resp.status}` }, 500);
+      const data = await resp.json();
+      const universeRows = await readAll<{ ticker: string }>((from, to) =>
+        service.from("market_universe").select("ticker").order("ticker", { ascending: true }).range(from, to),
+      );
+      const members = new Set(universeRows.map((r) => r.ticker));
+      let total = 0;
+      let inUniverse = 0;
+      for (const bar of data?.results ?? []) {
+        if (bar?.T && Number(bar.c) > 0) {
+          total += 1;
+          if (members.has(bar.T)) inUniverse += 1;
+        }
+      }
+      return json({ date, totalBars: total, inUniverse, membership: members.size });
+    }
+    if (action === "spx") {
+      const stored = await fetchSpx(service, String(body?.range ?? "1y"));
+      const { data: computed, error } = await service.rpc("compute_market_breadth");
+      if (error) throw new Error(error.message);
+      return json({ stored, computed });
     }
     if (action === "fetch") {
       const result = await fetchMissingDays(service, polyKey, Math.min(Number(body?.max ?? 5), 8));
@@ -239,6 +398,13 @@ Deno.serve(async (req) => {
       // Weekly-ish universe refresh piggybacks on the daily run (Mondays).
       if (new Date().getUTCDay() === 1) await refreshUniverse(service, polyKey);
       const fetched = await fetchMissingDays(service, polyKey, 5);
+      // Index close rides along on every probe; a Yahoo hiccup must never
+      // sink the breadth run itself.
+      try {
+        await fetchSpx(service);
+      } catch (e) {
+        console.error("spx fetch failed:", e);
+      }
       let computed: number | null = null;
       if (fetched.fetched > 0) {
         const { error: e1 } = await service.rpc("refresh_market_closes");

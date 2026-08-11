@@ -175,8 +175,8 @@ export const translations = {
     zh: "市寬數據收集中——請稍後再查看。",
   },
   "analysis.footnote": {
-    en: "Computed daily from full-market closes (common stocks only). T2108 is approximated as the share of stocks above their 40-day average.",
-    zh: "每日以全市場收市價計算（僅計普通股）。T2108 為近似值:高於 40 日均線的股票百分比。",
+    en: "Computed daily from full-market closes — US common stocks incl. ADRs (OTC ADRs counted from 2026-07-30). Universe = members traded that day. T2108 is approximated as the share of stocks above their 40-day average. S&P 500 is the index close.",
+    zh: "每日以全市場收市價計算——美國普通股連 ADR（2026-07-30 起計入 OTC ADR）。股票總數為當日有成交之成員數。T2108 為近似值：高於 40 日均線的股票百分比。S&P 500 為指數收市值。",
   },
 
   // Charts

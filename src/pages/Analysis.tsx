@@ -181,7 +181,7 @@ export default function Analysis() {
                     <TableHead className={cn(HEAD, SECONDARY_TINT)}>{t("analysis.down13")}</TableHead>
                     <TableHead className={HEAD}>{t("analysis.universe")}</TableHead>
                     <TableHead className={HEAD}>T2108</TableHead>
-                    <TableHead className={HEAD}>SPY</TableHead>
+                    <TableHead className={HEAD}>S&P 500</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
