@@ -73,9 +73,10 @@ export const translations = {
   "overview.capital": { en: "Capital", zh: "本金" },
   "overview.ytdPnl": { en: "YTD P/L", zh: "YTD 損益" },
   "overview.cash": { en: "Cash", zh: "現金" },
-  "overview.positionsCost": { en: "Positions (cost)", zh: "持倉（成本）" },
-  "overview.positionsMarket": { en: "Positions (market)", zh: "持倉（市值）" },
+  "overview.positionsCost": { en: "Equity (cost)", zh: "持倉市值（成本）" },
+  "overview.positionsMarket": { en: "Equity", zh: "持倉市值" },
   "overview.unrealized": { en: "Unrealized P/L", zh: "未實現損益" },
+  "overview.realized": { en: "Realized P/L", zh: "已實現損益" },
   "overview.unpricedSuffix": {
     en: "open position(s) without a quote — carried at cost",
     zh: "個持倉未有報價——以成本價計",

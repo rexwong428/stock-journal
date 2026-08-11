@@ -191,6 +191,13 @@ export default function Dashboard() {
             value={stats.expectancyR === null ? "—" : `${stats.expectancyR >= 0 ? "+" : ""}${stats.expectancyR.toFixed(2)}R`}
             tone={stats.expectancyR === null ? "neutral" : stats.expectancyR >= 0 ? "profit" : "loss"}
           />
+          <MiniStat
+            label={t("overview.expectancyUsd")}
+            value={stats.closedCount > 0 ? formatUsd(stats.totalPnl / stats.closedCount) : "—"}
+            tone={
+              stats.closedCount === 0 ? "neutral" : stats.totalPnl >= 0 ? "profit" : "loss"
+            }
+          />
           <MiniStat label={t("dash.profitFactor")} value={formatNumber(stats.profitFactor)} />
         </CardContent>
       </Card>

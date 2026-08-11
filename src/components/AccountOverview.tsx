@@ -94,26 +94,20 @@ export function AccountOverview({
         <div>
           <GroupTitle label={t("overview.groupFunds")} className="text-primary" />
           <Row label={t("overview.capital")} value={formatUsd(o.capital)} />
-          <Row
-            label={t("overview.cash")}
-            value={formatUsd(o.cash)}
-            sub={o.cashPct === null ? undefined : formatPercent(o.cashPct)}
-          />
           {marked ? (
             <Row label={t("overview.positionsMarket")} value={formatUsd(o.equityMarket)} sub={`× ${o.openCount}`} />
           ) : (
             <Row label={t("overview.positionsCost")} value={formatUsd(o.equityCost)} sub={`× ${o.openCount}`} />
           )}
+          <Row
+            label={t("overview.cash")}
+            value={formatUsd(o.cash)}
+            sub={o.cashPct === null ? undefined : formatPercent(o.cashPct)}
+          />
           <Row label="NAV" value={formatUsd(o.navMarket)} />
         </div>
         <div>
           <GroupTitle label={t("table.groupPerf")} className="text-profit" />
-          <Row
-            label={t("overview.ytdPnl")}
-            value={formatUsd(o.realizedYtd)}
-            sub={formatPercent(o.ytdPct)}
-            valueClass={pnlClass(o.realizedYtd)}
-          />
           {marked && (
             <Row
               label={t("overview.unrealized")}
@@ -122,9 +116,15 @@ export function AccountOverview({
             />
           )}
           <Row
-            label={t("overview.expectancyUsd")}
-            value={o.expectancyUsd === null ? "—" : formatUsd(o.expectancyUsd)}
-            valueClass={o.expectancyUsd === null ? undefined : pnlClass(o.expectancyUsd)}
+            label={t("overview.realized")}
+            value={formatUsd(o.realizedAll)}
+            valueClass={pnlClass(o.realizedAll)}
+          />
+          <Row
+            label={t("overview.ytdPnl")}
+            value={formatUsd(o.realizedYtd)}
+            sub={formatPercent(o.ytdPct)}
+            valueClass={pnlClass(o.realizedYtd)}
           />
         </div>
         <div>
