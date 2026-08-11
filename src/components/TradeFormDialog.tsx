@@ -62,6 +62,8 @@ interface FormState {
   trailing_stop: string;
   exit_date: string;
   exit_price: string;
+  /** Main exit tranche size — only used while scale-out legs exist. */
+  exit_quantity: string;
   commission: string;
   notes: string;
 }
@@ -87,6 +89,7 @@ const EMPTY: FormState = {
   trailing_stop: "",
   exit_date: "",
   exit_price: "",
+  exit_quantity: "",
   commission: "", // empty = 0 on save
   notes: "",
 };
@@ -111,7 +114,7 @@ function fromTrade(trade: Trade): FormState {
       entry_price: String(leg.price),
       quantity: String(leg.qty),
     })),
-    exitLegs: (trade.exit_legs ?? []).map((leg) => ({
+    exitLegs: (trade.exit_legs ?? []).slice(1).map((leg) => ({
       entry_date: leg.date.slice(0, 10),
       entry_price: String(leg.price),
       quantity: String(leg.qty),
@@ -119,8 +122,14 @@ function fromTrade(trade: Trade): FormState {
     initial_stop: trade.initial_stop === null ? "" : String(trade.initial_stop),
     initial_target: trade.initial_target === null ? "" : String(trade.initial_target),
     trailing_stop: trade.trailing_stop === null ? "" : String(trade.trailing_stop),
-    exit_date: trade.exit_date ? trade.exit_date.slice(0, 10) : "",
-    exit_price: trade.exit_price === null ? "" : String(trade.exit_price),
+    exit_date: (trade.exit_legs?.[0]?.date ?? trade.exit_date ?? "").slice(0, 10),
+    exit_price:
+      trade.exit_legs?.[0] !== undefined
+        ? String(trade.exit_legs[0].price)
+        : trade.exit_price === null
+          ? ""
+          : String(trade.exit_price),
+    exit_quantity: trade.exit_legs?.[0] !== undefined ? String(trade.exit_legs[0].qty) : "",
     commission: String(trade.commission),
     notes: trade.notes ?? "",
   };
@@ -222,7 +231,9 @@ export function TradeFormDialog({
       if (f.exitLegs.length > 0) {
         const agg = aggregateLegs(f);
         const total = agg ? agg.qty : Number(f.quantity) || 0;
-        const exited = f.exitLegs.reduce((a, l) => a + (Number(l.quantity) || 0), 0);
+        const exited =
+          (Number(f.exit_quantity) || 0) +
+          f.exitLegs.reduce((a, l) => a + (Number(l.quantity) || 0), 0);
         const remaining = Math.max(0, total - exited);
         return {
           ...f,
@@ -373,8 +384,15 @@ export function TradeFormDialog({
     const effQty = agg ? agg.qty : (qty as number);
     const effDate = agg ? agg.date : form.entry_date;
 
-    // Scale-out tranches override the simple exit fields.
-    const exitAgg = form.exitLegs.length > 0 ? aggregateExitLegs(form.exitLegs, allowZeroExit) : null;
+    // Scale-out mode: the main exit fields are tranche #1, legs are #2+.
+    const exitRows =
+      form.exitLegs.length > 0
+        ? [
+            { entry_date: form.exit_date, entry_price: form.exit_price, quantity: form.exit_quantity },
+            ...form.exitLegs,
+          ]
+        : [];
+    const exitAgg = exitRows.length > 0 ? aggregateExitLegs(exitRows, allowZeroExit) : null;
     if (form.exitLegs.length > 0 && exitAgg === null) {
       setErrors({ ...next, exit_price: t("form.invalidNumber") });
       return null;
@@ -742,15 +760,17 @@ export function TradeFormDialog({
             </div>
           </div>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-            {form.exitLegs.length === 0 && field("exit_date", t("trade.exitDate"), { type: "date", disabled: isSynced })}
-            {form.exitLegs.length === 0 && field("exit_price", t("trade.exitPrice"), { type: "number", step: "0.01", disabled: isSynced })}
-            {field("commission", t("trade.commission"), { type: "number", step: "0.01", disabled: isSynced })}
+            {field("exit_date", form.exitLegs.length > 0 ? `${t("trade.exitDate")} #1` : t("trade.exitDate"), { type: "date", disabled: isSynced })}
+            {field("exit_price", form.exitLegs.length > 0 ? `${t("trade.exitPrice")} #1` : t("trade.exitPrice"), { type: "number", step: "0.01", disabled: isSynced })}
+            {form.exitLegs.length > 0
+              ? field("exit_quantity", `${t("trade.quantity")} #1`, { type: "number", step: "1" })
+              : field("commission", t("trade.commission"), { type: "number", step: "0.01", disabled: isSynced })}
           </div>
 
           {form.exitLegs.map((leg, i) => (
             <div key={i} className="grid grid-cols-2 items-end gap-3 sm:grid-cols-3">
               <div className="space-y-1">
-                <Label className="text-xs">{t("trade.exitDate")} #{i + 1}</Label>
+                <Label className="text-xs">{t("trade.exitDate")} #{i + 2}</Label>
                 <Input
                   type="date"
                   className="h-9"
@@ -764,7 +784,7 @@ export function TradeFormDialog({
                 />
               </div>
               <div className="space-y-1">
-                <Label className="text-xs">{t("trade.exitPrice")} #{i + 1}</Label>
+                <Label className="text-xs">{t("trade.exitPrice")} #{i + 2}</Label>
                 <Input
                   type="number"
                   step="0.01"
@@ -780,7 +800,7 @@ export function TradeFormDialog({
               </div>
               <div className="flex items-end gap-2">
                 <div className="flex-1 space-y-1">
-                  <Label className="text-xs">{t("trade.quantity")} #{i + 1}</Label>
+                  <Label className="text-xs">{t("trade.quantity")} #{i + 2}</Label>
                   <Input
                     type="number"
                     step="1"
@@ -807,6 +827,12 @@ export function TradeFormDialog({
             </div>
           ))}
 
+          {form.exitLegs.length > 0 && (
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+              {field("commission", t("trade.commission"), { type: "number", step: "0.01", disabled: isSynced })}
+            </div>
+          )}
+
           {!isSynced && (
             <div className="flex items-center gap-3">
               <Button
@@ -817,12 +843,12 @@ export function TradeFormDialog({
                   setForm((f) => {
                     const agg = aggregateLegs(f);
                     const total = agg ? agg.qty : Number(f.quantity) || 0;
-                    const exited = f.exitLegs.reduce((a, l) => a + (Number(l.quantity) || 0), 0);
+                    const exited =
+                      (Number(f.exit_quantity) || 0) +
+                      f.exitLegs.reduce((a, l) => a + (Number(l.quantity) || 0), 0);
                     const remaining = Math.max(0, total - exited);
                     return {
                       ...f,
-                      exit_date: "",
-                      exit_price: "",
                       exitLegs: [
                         ...f.exitLegs,
                         {
@@ -840,7 +866,13 @@ export function TradeFormDialog({
               {form.exitLegs.length > 0 && (() => {
                 const entryAgg = aggregateLegs(form);
                 const total = entryAgg ? entryAgg.qty : Number(form.quantity) || 0;
-                const exitAgg = aggregateExitLegs(form.exitLegs, form.asset_class === "option");
+                const exitAgg = aggregateExitLegs(
+                  [
+                    { entry_date: form.exit_date, entry_price: form.exit_price, quantity: form.exit_quantity },
+                    ...form.exitLegs,
+                  ],
+                  form.asset_class === "option",
+                );
                 return exitAgg ? (
                   <span className="text-xs text-muted-foreground">
                     {t("trade.exited")}: {exitAgg.qty.toLocaleString("en-US")} / {total.toLocaleString("en-US")} ·{" "}
