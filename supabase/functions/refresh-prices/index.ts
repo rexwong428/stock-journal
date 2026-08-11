@@ -27,6 +27,9 @@ interface TradeRow {
   symbol: string;
   asset_class: string;
   multiplier: number;
+  option_expiry: string | null;
+  option_strike: number | null;
+  option_right: string | null;
   direction: "long" | "short";
   status: "open" | "closed";
   entry_price: number;
@@ -48,6 +51,24 @@ async function readAll<T>(query: (from: number, to: number) => PromiseLike<{ dat
 
 const dayMs = 86_400_000;
 const isoDay = (ms: number) => new Date(ms).toISOString().slice(0, 10);
+
+/** OCC contract id, e.g. NVDA260522C00250000. Twin of src/lib/quotes.ts —
+ *  keep the formats identical. */
+function occOptionId(underlying: string, expiry: string, strike: number, right: "C" | "P"): string {
+  const yymmdd = expiry.slice(2, 4) + expiry.slice(5, 7) + expiry.slice(8, 10);
+  const strikeStr = String(Math.round(strike * 1000)).padStart(8, "0");
+  return `${underlying.toUpperCase()}${yymmdd}${right}${strikeStr}`;
+}
+
+/** symbol_prices key that may price a trade: ticker for stock/ETF, OCC id for
+ *  options with full contract fields, null otherwise (carried at cost). */
+function quoteKeyOf(t: TradeRow): string | null {
+  if (t.asset_class === "stock" || t.asset_class === "etf") return t.symbol;
+  if (t.asset_class === "option" && t.option_expiry && t.option_strike && t.option_right) {
+    return occOptionId(t.symbol, String(t.option_expiry).slice(0, 10), Number(t.option_strike), t.option_right as "C" | "P");
+  }
+  return null;
+}
 
 /** Historical daily closes, date → close.
  *  Primary: Alpha Vantage TIME_SERIES_DAILY (free key, 25 calls/day — one
@@ -209,11 +230,27 @@ Deno.serve(async (req) => {
     const service: SupabaseClient = createClient(supabaseUrl, serviceKey);
 
     const body = await req.json().catch(() => ({}));
+    if (body?.action === "probe-options") {
+      // Diagnostic: does the free Alpha Vantage tier serve HISTORICAL_OPTIONS?
+      const avKey = Deno.env.get("ALPHAVANTAGE_API_KEY");
+      if (!avKey) return json({ error: "no AV key", code: "config" }, 500);
+      const resp = await fetch(
+        `https://www.alphavantage.co/query?function=HISTORICAL_OPTIONS&symbol=NVDA&apikey=${encodeURIComponent(avKey)}`,
+      );
+      const data = await resp.json();
+      return json({
+        status: resp.status,
+        keys: Object.keys(data ?? {}),
+        message: data?.message ?? data?.Information ?? data?.Note ?? null,
+        count: Array.isArray(data?.data) ? data.data.length : 0,
+        sample: Array.isArray(data?.data) ? data.data.slice(0, 2) : null,
+      });
+    }
     if (body?.action === "backfill") {
       const allTrades = await readAll<TradeRow>((from, to) =>
         service
           .from("trades")
-          .select("user_id, account_id, symbol, asset_class, multiplier, direction, status, entry_price, quantity, pnl, entry_date, exit_date")
+          .select("user_id, account_id, symbol, asset_class, multiplier, option_expiry, option_strike, option_right, direction, status, entry_price, quantity, pnl, entry_date, exit_date")
           .order("id", { ascending: true })
           .range(from, to),
       );
@@ -225,7 +262,7 @@ Deno.serve(async (req) => {
     const trades = await readAll<TradeRow>((from, to) =>
       service
         .from("trades")
-        .select("user_id, account_id, symbol, asset_class, multiplier, direction, status, entry_price, quantity, pnl")
+        .select("user_id, account_id, symbol, asset_class, multiplier, option_expiry, option_strike, option_right, direction, status, entry_price, quantity, pnl")
         .order("id", { ascending: true })
         .range(from, to),
     );
@@ -270,6 +307,64 @@ Deno.serve(async (req) => {
       }
     }
 
+    // Open option positions: mark via CBOE's free delayed chain, keyed by OCC
+    // contract id (one chain fetch per underlying).
+    const openOptions = trades.filter(
+      (t) =>
+        t.status === "open" && t.asset_class === "option" &&
+        t.option_expiry && t.option_strike && t.option_right,
+    );
+    const optionsByUnderlying = new Map<string, typeof openOptions>();
+    for (const t of openOptions) {
+      const list = optionsByUnderlying.get(t.symbol) ?? [];
+      list.push(t);
+      optionsByUnderlying.set(t.symbol, list);
+    }
+    let optionsRefreshed = 0;
+    for (const [underlying, list] of optionsByUnderlying) {
+      try {
+        const resp = await fetch(
+          `https://cdn.cboe.com/api/global/delayed_quotes/options/${encodeURIComponent(underlying.toUpperCase())}.json`,
+        );
+        if (!resp.ok) {
+          failed.push(`${underlying} (options HTTP ${resp.status})`);
+          continue;
+        }
+        const chainData = await resp.json();
+        const chain = new Map<string, { bid?: number; ask?: number; last_trade_price?: number }>(
+          (chainData?.data?.options ?? []).map((o: { option: string }) => [o.option, o]),
+        );
+        for (const t of list) {
+          const occId = occOptionId(t.symbol, String(t.option_expiry).slice(0, 10), Number(t.option_strike), t.option_right as "C" | "P");
+          const contract = chain.get(occId);
+          if (!contract) {
+            failed.push(occId);
+            continue;
+          }
+          const bid = Number(contract.bid);
+          const ask = Number(contract.ask);
+          const last = Number(contract.last_trade_price);
+          const price = bid > 0 && ask > 0 ? Math.round(((bid + ask) / 2) * 10000) / 10000 : last > 0 ? last : null;
+          if (price === null) {
+            failed.push(occId);
+            continue;
+          }
+          const { error } = await service.from("symbol_prices").upsert({
+            symbol: occId,
+            price,
+            price_date: new Date().toISOString().slice(0, 10),
+            source: "cboe",
+            updated_at: new Date().toISOString(),
+          });
+          if (error) throw new Error(error.message);
+          optionsRefreshed += 1;
+        }
+        await sleep(500);
+      } catch {
+        failed.push(`${underlying} (options)`);
+      }
+    }
+
     // Price lookup for snapshotting (includes previously cached symbols).
     const priceRows = await readAll<{ symbol: string; price: number }>((from, to) =>
       service.from("symbol_prices").select("symbol, price").order("symbol", { ascending: true }).range(from, to),
@@ -303,8 +398,8 @@ Deno.serve(async (req) => {
         const dir = t.direction === "long" ? 1 : -1;
         if (dir === 1) openLongCost += cost;
         else shortProceeds += cost;
-        const quotable = t.asset_class === "stock" || t.asset_class === "etf";
-        const price = quotable ? prices.get(t.symbol) : undefined;
+        const key = quoteKeyOf(t);
+        const price = key !== null ? prices.get(key) : undefined;
         const marketValue = price !== undefined ? price * Number(t.quantity) * mult : cost;
         equityMarket += dir * marketValue;
         if (price !== undefined) unrealized += dir * (marketValue - cost);
@@ -325,7 +420,7 @@ Deno.serve(async (req) => {
       snapshots += 1;
     }
 
-    return json({ refreshed, failed, snapshots });
+    return json({ refreshed, optionsRefreshed, failed, snapshots });
   } catch (e) {
     console.error("refresh-prices error:", e);
     return json({ error: e instanceof Error ? e.message : "Internal error", code: "internal" }, 500);

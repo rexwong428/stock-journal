@@ -90,6 +90,9 @@ export interface Trade {
   symbol: string;
   asset_class: AssetClass;
   multiplier: number;
+  option_expiry: string | null;
+  option_strike: number | null;
+  option_right: "C" | "P" | null;
   direction: TradeDirection;
   status: TradeStatus;
   strategy: string | null;
@@ -119,6 +122,9 @@ export interface TradeInsert {
   symbol: string;
   asset_class?: AssetClass;
   multiplier?: number;
+  option_expiry?: string | null;
+  option_strike?: number | null;
+  option_right?: "C" | "P" | null;
   direction: TradeDirection;
   status: TradeStatus;
   strategy?: string | null;

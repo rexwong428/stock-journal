@@ -36,6 +36,9 @@ interface FormState {
   symbol: string;
   asset_class: AssetClass;
   multiplier: string;
+  option_expiry: string;
+  option_strike: string;
+  option_right: "C" | "P" | "";
   direction: TradeDirection;
   strategy: string;
   sector: string;
@@ -56,6 +59,9 @@ const EMPTY: FormState = {
   symbol: "",
   asset_class: "stock",
   multiplier: "1",
+  option_expiry: "",
+  option_strike: "",
+  option_right: "",
   direction: "long",
   strategy: "",
   sector: "",
@@ -77,6 +83,9 @@ function fromTrade(trade: Trade): FormState {
     symbol: trade.symbol,
     asset_class: trade.asset_class ?? "stock",
     multiplier: String(trade.multiplier ?? 1),
+    option_expiry: trade.option_expiry ? trade.option_expiry.slice(0, 10) : "",
+    option_strike: trade.option_strike === null ? "" : String(trade.option_strike),
+    option_right: trade.option_right ?? "",
     direction: trade.direction,
     strategy: trade.strategy ?? "",
     sector: trade.sector ?? "",
@@ -160,6 +169,7 @@ export function TradeFormDialog({
       exit_price: exit !== null && !Number.isNaN(exit) ? exit : null,
       commission: Number.isNaN(commission) ? 0 : commission,
       multiplier: mult !== null && !Number.isNaN(mult) && mult > 0 ? mult : 1,
+      asset_class: form.asset_class,
     });
     const r = derived.pnl !== null && derived.risk_amount ? derived.pnl / derived.risk_amount : null;
     return { ...derived, r };
@@ -227,6 +237,20 @@ export function TradeFormDialog({
     const multiplierValue = parseNumber(form.multiplier);
     if (multiplierValue === null || Number.isNaN(multiplierValue) || multiplierValue <= 0) next.multiplier = invalid;
 
+    // Option contract identity: all three together (enables mark-to-market)
+    // or none (journal-only entry).
+    const strikeValue = parseNumber(form.option_strike);
+    const contractParts = [
+      form.asset_class === "option" && form.option_expiry !== "",
+      form.asset_class === "option" && strikeValue !== null,
+      form.asset_class === "option" && form.option_right !== "",
+    ];
+    const hasContract = contractParts.every(Boolean);
+    if (form.asset_class === "option" && contractParts.some(Boolean) && !hasContract) {
+      next.option_strike = t("form.optionContractIncomplete");
+    }
+    if (strikeValue !== null && (Number.isNaN(strikeValue) || strikeValue <= 0)) next.option_strike = invalid;
+
     const hasExitDate = form.exit_date !== "";
     const hasExitPrice =
       exitPrice !== null && !Number.isNaN(exitPrice) && (exitPrice > 0 || allowZeroExit);
@@ -251,6 +275,7 @@ export function TradeFormDialog({
       exit_price: hasExitPrice ? exitPrice : null,
       commission,
       multiplier: multiplierValue as number,
+      asset_class: form.asset_class,
     });
 
     return {
@@ -258,6 +283,9 @@ export function TradeFormDialog({
       symbol: form.symbol.trim().toUpperCase(),
       asset_class: form.asset_class,
       multiplier: multiplierValue as number,
+      option_expiry: form.asset_class === "option" && hasContract ? form.option_expiry : null,
+      option_strike: form.asset_class === "option" && hasContract ? strikeValue : null,
+      option_right: form.asset_class === "option" && hasContract ? (form.option_right as "C" | "P") : null,
       direction: form.direction,
       status: derived.status,
       strategy: form.strategy.trim() || null,
@@ -418,6 +446,29 @@ export function TradeFormDialog({
               <div />
             )}
             <div />
+
+            {form.asset_class === "option" && (
+              <>
+                {field("option_expiry", t("trade.optionExpiry"), { type: "date" })}
+                {field("option_strike", t("trade.optionStrike"), { type: "number", step: "0.5" })}
+                <div className="space-y-1">
+                  <Label className="text-xs">{t("trade.optionRight")}</Label>
+                  <Select
+                    value={form.option_right || "none"}
+                    onValueChange={(v) => set("option_right")(v === "none" ? "" : v)}
+                  >
+                    <SelectTrigger className="h-9">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="none">—</SelectItem>
+                      <SelectItem value="C">Call</SelectItem>
+                      <SelectItem value="P">Put</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              </>
+            )}
           </div>
 
           <div className="flex items-center gap-3 pt-1">

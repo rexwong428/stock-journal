@@ -205,6 +205,13 @@ export const translations = {
   "trade.exitSection": { en: "Exit", zh: "離場" },
   "trade.assetClass": { en: "Asset class", zh: "類別" },
   "trade.multiplier": { en: "Contract multiplier", zh: "合約乘數" },
+  "trade.optionExpiry": { en: "Expiry", zh: "到期日" },
+  "trade.optionStrike": { en: "Strike", zh: "行使價" },
+  "trade.optionRight": { en: "Call / Put", zh: "Call / Put" },
+  "form.optionContractIncomplete": {
+    en: "Fill expiry, strike and Call/Put together (or leave all three empty)",
+    zh: "到期日、行使價與 Call/Put 須一併填寫（或全部留空）",
+  },
   "assetClass.stock": { en: "Stock", zh: "股票" },
   "assetClass.etf": { en: "ETF", zh: "ETF" },
   "assetClass.option": { en: "Option", zh: "期權" },

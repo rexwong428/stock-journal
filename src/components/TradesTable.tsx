@@ -6,6 +6,7 @@ import { daysBetween, formatDate, formatNumber, formatPercent, formatR, formatUs
 import { sectorLabel } from "@/lib/sectors";
 import { useSymbolPrices } from "@/hooks/usePrices";
 import { tradeR } from "@/services/stats";
+import { tradeQuoteKey } from "@/lib/quotes";
 import type { Trade } from "@/types/db";
 import { cn } from "@/lib/utils";
 
@@ -71,7 +72,8 @@ export function TradesTable({
         <TableBody>
           {trades.map((trade) => {
             const isOpen = trade.status === "open";
-            const marketPrice = isOpen ? prices?.get(trade.symbol) ?? null : null;
+            const quoteKey = tradeQuoteKey(trade);
+            const marketPrice = isOpen && quoteKey !== null ? prices?.get(quoteKey) ?? null : null;
             const mult = trade.multiplier ?? 1;
             const entryCost = trade.entry_price * trade.quantity * mult;
             // Open + priced positions show mark-to-market P/L (like the

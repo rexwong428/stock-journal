@@ -1,4 +1,5 @@
 import type { Trade } from "@/types/db";
+import { tradeQuoteKey } from "@/lib/quotes";
 
 export interface TradeStats {
   closedCount: number;
@@ -178,11 +179,11 @@ export function computeAccountOverview(
   for (const t of open) {
     const dir = t.direction === "long" ? 1 : -1;
     const cost = notional(t);
-    // Quotes are underlying-stock prices — never mark options/futures with
-    // them (an option journaled under its underlying's ticker would otherwise
-    // be valued at the stock price).
-    const quotable = t.asset_class === "stock" || t.asset_class === "etf";
-    const price = quotable ? prices?.get(t.symbol) : undefined;
+    // Stocks/ETFs quote under their ticker, options under their OCC contract
+    // id — a class-appropriate key, so an option can never be marked with the
+    // underlying's share price.
+    const key = tradeQuoteKey(t);
+    const price = key !== null ? prices?.get(key) : undefined;
     if (price !== undefined && price > 0) {
       const marketValue = price * t.quantity * (t.multiplier ?? 1);
       equityMarket += dir * marketValue;
@@ -385,7 +386,9 @@ export function cumulativePnlSeries(trades: Trade[]): EquityPoint[] {
 }
 
 /** Compute risk_amount / pnl / status for a manual trade before saving.
- *  multiplier: contract size (options 100, futures point value; 1 otherwise). */
+ *  multiplier: contract size (options 100, futures point value; 1 otherwise).
+ *  A long option without a stop risks exactly its premium — that becomes the
+ *  default risk_amount so R-multiples work out of the box. */
 export function deriveManualTradeFields(input: {
   direction: "long" | "short";
   entry_price: number;
@@ -395,13 +398,16 @@ export function deriveManualTradeFields(input: {
   exit_price: number | null;
   commission: number;
   multiplier?: number;
+  asset_class?: string;
 }): { status: "open" | "closed"; risk_amount: number | null; pnl: number | null } {
   const dir = input.direction === "long" ? 1 : -1;
   const mult = input.multiplier && input.multiplier > 0 ? input.multiplier : 1;
   const risk_amount =
     input.initial_stop !== null && input.initial_stop > 0
       ? Math.round(Math.abs(input.entry_price - input.initial_stop) * input.quantity * mult * 100) / 100
-      : null;
+      : input.asset_class === "option" && input.direction === "long"
+        ? Math.round(input.entry_price * input.quantity * mult * 100) / 100
+        : null;
   const isClosed = input.exit_date !== null && input.exit_price !== null;
   const pnl = isClosed
     ? Math.round(((input.exit_price as number) - input.entry_price) * dir * input.quantity * mult * 100) / 100 -
