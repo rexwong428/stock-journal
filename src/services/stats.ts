@@ -178,7 +178,11 @@ export function computeAccountOverview(
   for (const t of open) {
     const dir = t.direction === "long" ? 1 : -1;
     const cost = notional(t);
-    const price = prices?.get(t.symbol);
+    // Quotes are underlying-stock prices — never mark options/futures with
+    // them (an option journaled under its underlying's ticker would otherwise
+    // be valued at the stock price).
+    const quotable = t.asset_class === "stock" || t.asset_class === "etf";
+    const price = quotable ? prices?.get(t.symbol) : undefined;
     if (price !== undefined && price > 0) {
       const marketValue = price * t.quantity * (t.multiplier ?? 1);
       equityMarket += dir * marketValue;

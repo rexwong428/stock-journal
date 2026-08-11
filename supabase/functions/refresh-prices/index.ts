@@ -169,7 +169,8 @@ async function backfillSnapshots(service: SupabaseClient, trades: TradeRow[], fi
         const dir = t.direction === "long" ? 1 : -1;
         if (dir === 1) openLongCost += cost;
         else shortProceeds += cost;
-        const price = lastClose.get(t.symbol);
+        const priceQuotable = t.asset_class === "stock" || t.asset_class === "etf";
+        const price = priceQuotable ? lastClose.get(t.symbol) : undefined;
         const value = price !== undefined ? price * Number(t.quantity) * mult : cost;
         equity += dir * value;
         if (price !== undefined) unrealized += dir * (value - cost);
@@ -302,7 +303,8 @@ Deno.serve(async (req) => {
         const dir = t.direction === "long" ? 1 : -1;
         if (dir === 1) openLongCost += cost;
         else shortProceeds += cost;
-        const price = prices.get(t.symbol);
+        const quotable = t.asset_class === "stock" || t.asset_class === "etf";
+        const price = quotable ? prices.get(t.symbol) : undefined;
         const marketValue = price !== undefined ? price * Number(t.quantity) * mult : cost;
         equityMarket += dir * marketValue;
         if (price !== undefined) unrealized += dir * (marketValue - cost);
