@@ -12,7 +12,8 @@ FN="basket-report"
 IMAGE="$ACCOUNT.dkr.ecr.$REGION.amazonaws.com/$REPO:latest"
 ROLE="arn:aws:iam::$ACCOUNT:role/basket-report-lambda-role"
 
-source <(grep SUPABASE_DB_PASSWORD ../../.env | sed 's/^/export /')
+SUPABASE_DB_PASSWORD="$(grep '^SUPABASE_DB_PASSWORD=' ../../.env | cut -d= -f2- | tr -d '\r')"
+export SUPABASE_DB_PASSWORD
 : "${SERVICE_ROLE_KEY:?set SERVICE_ROLE_KEY in the environment}"
 DB_URL="postgresql://postgres.smzpnariieghorlkiyhf:${SUPABASE_DB_PASSWORD}@aws-0-ap-northeast-1.pooler.supabase.com:5432/postgres"
 
