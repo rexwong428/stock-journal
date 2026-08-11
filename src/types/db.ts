@@ -102,6 +102,12 @@ export interface Execution {
   created_at: string;
 }
 
+export interface TradeLeg {
+  date: string;
+  price: number;
+  qty: number;
+}
+
 export interface Trade {
   id: string;
   user_id: string;
@@ -114,6 +120,7 @@ export interface Trade {
   option_expiry: string | null;
   option_strike: number | null;
   option_right: "C" | "P" | null;
+  entry_legs: TradeLeg[] | null;
   direction: TradeDirection;
   status: TradeStatus;
   strategy: string | null;
@@ -146,6 +153,7 @@ export interface TradeInsert {
   option_expiry?: string | null;
   option_strike?: number | null;
   option_right?: "C" | "P" | null;
+  entry_legs?: TradeLeg[] | null;
   direction: TradeDirection;
   status: TradeStatus;
   strategy?: string | null;

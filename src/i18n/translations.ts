@@ -285,6 +285,10 @@ export const translations = {
   "assetClass.forex": { en: "Forex", zh: "外匯" },
   "assetClass.crypto": { en: "Crypto", zh: "加密貨幣" },
   "trade.strategyNew": { en: "＋ New strategy…", zh: "＋ 新增策略…" },
+  "trade.addLeg": { en: "＋ Add to position", zh: "＋ 加注" },
+  "trade.legTotal": { en: "Total", zh: "合計" },
+  "trade.avgEntry": { en: "avg entry", zh: "平均入場價" },
+  "trade.removeLeg": { en: "Remove", zh: "移除" },
   "trade.strategyNewPlaceholder": { en: "Name the new strategy", zh: "輸入新策略名稱" },
 
   // Form validation / hints

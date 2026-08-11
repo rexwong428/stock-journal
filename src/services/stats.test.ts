@@ -26,6 +26,7 @@ function makeTrade(partial: Partial<Trade>): Trade {
     option_expiry: null,
     option_strike: null,
     option_right: null,
+    entry_legs: null,
     direction: "long",
     status: "closed",
     strategy: null,

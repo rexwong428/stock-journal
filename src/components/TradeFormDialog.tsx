@@ -27,9 +27,15 @@ import { deriveManualTradeFields } from "@/services/stats";
 import { useAccounts } from "@/hooks/useAccounts";
 import { useEnsureStrategy, useStrategies } from "@/hooks/useStrategies";
 import { useDeleteTrade, useSaveTrade, useTrades } from "@/hooks/useTrades";
-import type { AssetClass, Trade, TradeDirection, TradeInsert } from "@/types/db";
+import type { AssetClass, Trade, TradeDirection, TradeInsert, TradeLeg } from "@/types/db";
 
 const ASSET_CLASSES: AssetClass[] = ["stock", "etf", "option", "futures", "forex", "crypto"];
+
+interface LegInput {
+  entry_date: string;
+  entry_price: string;
+  quantity: string;
+}
 
 interface FormState {
   account_id: string;
@@ -45,6 +51,8 @@ interface FormState {
   entry_date: string;
   entry_price: string;
   quantity: string;
+  /** Additional entry tranches (加注) beyond the first. */
+  legs: LegInput[];
   initial_stop: string;
   initial_target: string;
   trailing_stop: string;
@@ -68,6 +76,7 @@ const EMPTY: FormState = {
   entry_date: new Date().toISOString().slice(0, 10),
   entry_price: "",
   quantity: "",
+  legs: [],
   initial_stop: "",
   initial_target: "",
   trailing_stop: "",
@@ -89,9 +98,14 @@ function fromTrade(trade: Trade): FormState {
     direction: trade.direction,
     strategy: trade.strategy ?? "",
     sector: trade.sector ?? "",
-    entry_date: trade.entry_date.slice(0, 10),
-    entry_price: String(trade.entry_price),
-    quantity: String(trade.quantity),
+    entry_date: (trade.entry_legs?.[0]?.date ?? trade.entry_date).slice(0, 10),
+    entry_price: String(trade.entry_legs?.[0]?.price ?? trade.entry_price),
+    quantity: String(trade.entry_legs?.[0]?.qty ?? trade.quantity),
+    legs: (trade.entry_legs ?? []).slice(1).map((leg) => ({
+      entry_date: leg.date.slice(0, 10),
+      entry_price: String(leg.price),
+      quantity: String(leg.qty),
+    })),
     initial_stop: trade.initial_stop === null ? "" : String(trade.initial_stop),
     initial_target: trade.initial_target === null ? "" : String(trade.initial_target),
     trailing_stop: trade.trailing_stop === null ? "" : String(trade.trailing_stop),
@@ -100,6 +114,27 @@ function fromTrade(trade: Trade): FormState {
     commission: String(trade.commission),
     notes: trade.notes ?? "",
   };
+}
+
+/** First tranche + adds → [legs], total qty, weighted-avg price, earliest date.
+ *  Returns null when any present field is invalid/incomplete. */
+function aggregateLegs(form: FormState): { legs: TradeLeg[]; qty: number; avg: number; date: string } | null {
+  const rows = [
+    { entry_date: form.entry_date, entry_price: form.entry_price, quantity: form.quantity },
+    ...form.legs,
+  ];
+  const legs: TradeLeg[] = [];
+  for (const row of rows) {
+    const price = Number(row.entry_price);
+    const qty = Number(row.quantity);
+    if (!row.entry_date || !row.entry_price || !row.quantity) return null;
+    if (!Number.isFinite(price) || price <= 0 || !Number.isFinite(qty) || qty <= 0) return null;
+    legs.push({ date: row.entry_date, price, qty });
+  }
+  const qty = legs.reduce((acc, l) => acc + l.qty, 0);
+  const avg = Math.round((legs.reduce((acc, l) => acc + l.price * l.qty, 0) / qty) * 10000) / 10000;
+  const date = legs.reduce((min, l) => (l.date < min ? l.date : min), legs[0].date);
+  return { legs, qty, avg, date };
 }
 
 function parseNumber(value: string): number | null {
@@ -150,11 +185,12 @@ export function TradeFormDialog({
     }
   }, [open, trade, accounts]);
 
-  const set = (key: keyof FormState) => (value: string) => setForm((f) => ({ ...f, [key]: value }));
+  const set = (key: Exclude<keyof FormState, "legs">) => (value: string) => setForm((f) => ({ ...f, [key]: value }));
 
   const preview = useMemo(() => {
-    const entry = parseNumber(form.entry_price);
-    const qty = parseNumber(form.quantity);
+    const agg = form.legs.length > 0 ? aggregateLegs(form) : null;
+    const entry = agg ? agg.avg : parseNumber(form.entry_price);
+    const qty = agg ? agg.qty : parseNumber(form.quantity);
     const stop = parseNumber(form.initial_stop);
     const exit = parseNumber(form.exit_price);
     const commission = parseNumber(form.commission) ?? 0;
@@ -186,7 +222,7 @@ export function TradeFormDialog({
 
     // Prices must be positive when provided (0 would book a fake total loss);
     // commission may be 0.
-    const priceOptional: Array<keyof FormState> = ["initial_stop", "initial_target", "trailing_stop"];
+    const priceOptional: Array<Exclude<keyof FormState, "legs">> = ["initial_stop", "initial_target", "trailing_stop"];
     for (const key of priceOptional) {
       const v = parseNumber(form[key]);
       if (v !== null && (Number.isNaN(v) || v <= 0)) next[key] = invalid;
@@ -264,12 +300,22 @@ export function TradeFormDialog({
     setErrors(next);
     if (Object.keys(next).length > 0) return null;
 
+    // Pyramid adds: aggregate every tranche into the row's avg/total.
+    const agg = form.legs.length > 0 ? aggregateLegs(form) : null;
+    if (form.legs.length > 0 && agg === null) {
+      setErrors({ ...next, quantity: t("form.invalidNumber") });
+      return null;
+    }
+    const effEntry = agg ? agg.avg : (entry as number);
+    const effQty = agg ? agg.qty : (qty as number);
+    const effDate = agg ? agg.date : form.entry_date;
+
     const commission = commissionValue ?? 0;
     const stop = parseNumber(form.initial_stop);
     const derived = deriveManualTradeFields({
       direction: form.direction,
-      entry_price: entry as number,
-      quantity: qty as number,
+      entry_price: effEntry,
+      quantity: effQty,
       initial_stop: stop,
       exit_date: hasExitDate ? form.exit_date : null,
       exit_price: hasExitPrice ? exitPrice : null,
@@ -290,9 +336,10 @@ export function TradeFormDialog({
       status: derived.status,
       strategy: form.strategy.trim() || null,
       sector: form.sector.trim() || null,
-      entry_date: form.entry_date,
-      entry_price: entry as number,
-      quantity: qty as number,
+      entry_date: effDate,
+      entry_price: effEntry,
+      quantity: effQty,
+      entry_legs: agg ? agg.legs : null,
       initial_stop: stop,
       initial_target: parseNumber(form.initial_target),
       trailing_stop: parseNumber(form.trailing_stop),
@@ -334,7 +381,7 @@ export function TradeFormDialog({
   };
 
   const field = (
-    key: keyof FormState,
+    key: Exclude<keyof FormState, "legs">,
     label: string,
     props?: { type?: string; placeholder?: string; step?: string; disabled?: boolean },
   ) => (
@@ -496,6 +543,96 @@ export function TradeFormDialog({
             {field("initial_target", t("trade.initialTarget"), { type: "number", step: "0.01" })}
             {field("trailing_stop", t("trade.trailingStop"), { type: "number", step: "0.01" })}
           </div>
+
+          {form.legs.map((leg, i) => (
+            <div key={i} className="grid grid-cols-2 items-end gap-3 sm:grid-cols-3">
+              <div className="space-y-1">
+                <Label className="text-xs">{t("trade.entryDate")} #{i + 2}</Label>
+                <Input
+                  type="date"
+                  className="h-9"
+                  value={leg.entry_date}
+                  onChange={(e) =>
+                    setForm((f) => ({
+                      ...f,
+                      legs: f.legs.map((l, k) => (k === i ? { ...l, entry_date: e.target.value } : l)),
+                    }))
+                  }
+                />
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs">{t("trade.entryPrice")} #{i + 2}</Label>
+                <Input
+                  type="number"
+                  step="0.01"
+                  className="h-9"
+                  value={leg.entry_price}
+                  onChange={(e) =>
+                    setForm((f) => ({
+                      ...f,
+                      legs: f.legs.map((l, k) => (k === i ? { ...l, entry_price: e.target.value } : l)),
+                    }))
+                  }
+                />
+              </div>
+              <div className="flex items-end gap-2">
+                <div className="flex-1 space-y-1">
+                  <Label className="text-xs">{t("trade.quantity")} #{i + 2}</Label>
+                  <Input
+                    type="number"
+                    step="1"
+                    className="h-9"
+                    value={leg.quantity}
+                    onChange={(e) =>
+                      setForm((f) => ({
+                        ...f,
+                        legs: f.legs.map((l, k) => (k === i ? { ...l, quantity: e.target.value } : l)),
+                      }))
+                    }
+                  />
+                </div>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="h-9 px-2 text-muted-foreground"
+                  onClick={() => setForm((f) => ({ ...f, legs: f.legs.filter((_, k) => k !== i) }))}
+                >
+                  ✕
+                </Button>
+              </div>
+            </div>
+          ))}
+
+          {!isSynced && (
+            <div className="flex items-center gap-3">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() =>
+                  setForm((f) => ({
+                    ...f,
+                    legs: [
+                      ...f.legs,
+                      { entry_date: new Date().toISOString().slice(0, 10), entry_price: "", quantity: "" },
+                    ],
+                  }))
+                }
+              >
+                {t("trade.addLeg")}
+              </Button>
+              {form.legs.length > 0 && (() => {
+                const agg = aggregateLegs(form);
+                return agg ? (
+                  <span className="text-xs text-muted-foreground">
+                    {t("trade.legTotal")}: {agg.qty.toLocaleString("en-US")} · {t("trade.avgEntry")}{" "}
+                    <span className="font-stat">{formatUsd(agg.avg)}</span>
+                  </span>
+                ) : null;
+              })()}
+            </div>
+          )}
 
           <div className="flex items-center gap-3 pt-1">
             <span className="text-xs font-semibold uppercase tracking-wider text-primary">
