@@ -13,6 +13,7 @@ import Trades from "@/pages/Trades";
 import Strategies from "@/pages/Strategies";
 import StrategyDetail from "@/pages/StrategyDetail";
 import Tools from "@/pages/Tools";
+import Analysis from "@/pages/Analysis";
 import Settings from "@/pages/Settings";
 import NotFound from "@/pages/NotFound";
 
@@ -48,6 +49,7 @@ export default function App() {
                     <Route path="/strategies" element={<Strategies />} />
                     <Route path="/strategies/:id" element={<StrategyDetail />} />
                     <Route path="/tools" element={<Tools />} />
+                    <Route path="/analysis" element={<Analysis />} />
                     <Route path="/settings" element={<Settings />} />
                   </Route>
                   <Route path="/index.html" element={<Navigate to="/" replace />} />

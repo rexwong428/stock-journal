@@ -18,6 +18,27 @@ export interface Profile {
   updated_at: string;
 }
 
+export interface MarketBreadthRow {
+  trade_date: string;
+  universe: number;
+  up4: number;
+  down4: number;
+  ratio5: number | null;
+  ratio10: number | null;
+  up25q: number | null;
+  down25q: number | null;
+  up25m: number | null;
+  down25m: number | null;
+  up50m: number | null;
+  down50m: number | null;
+  up13_34: number | null;
+  down13_34: number | null;
+  up20_5: number | null;
+  down20_5: number | null;
+  t2108: number | null;
+  spx: number | null;
+}
+
 export interface NavSnapshot {
   user_id: string;
   snapshot_date: string;

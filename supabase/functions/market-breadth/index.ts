@@ -1,0 +1,144 @@
+// market-breadth: whole-market daily closes from Polygon's grouped-daily
+// endpoint → Stockbee-style breadth indicators (分析 page).
+//
+// Actions:
+//   {action:"universe"}          refresh the common-stock ticker set (weekly)
+//   {action:"fetch", max?:20}    pull up to `max` missing trading days
+//   {action:"compute"}           recompute all breadth rows from stored days
+//   {action:"daily"}             cron entry: fetch stragglers + compute
+//
+// Polygon free tier: 5 req/min → every remote call is followed by a 13s sleep.
+
+import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
+
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+};
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const POLY_GAP_MS = 13_000;
+const HORIZON_CALENDAR_DAYS = 220; // ≈150 trading days: quarter lookback + display window
+
+const isoDay = (ms: number) => new Date(ms).toISOString().slice(0, 10);
+
+function calendarWeekdays(back: number): string[] {
+  const out: string[] = [];
+  // Yesterday backwards: same-day grouped data is often not final on the free tier.
+  for (let i = 1; i <= back; i++) {
+    const d = new Date(Date.now() - i * 86_400_000);
+    const dow = d.getUTCDay();
+    if (dow !== 0 && dow !== 6) out.push(isoDay(d.getTime()));
+  }
+  return out.reverse();
+}
+
+async function readAll<T>(query: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: { message: string } | null }>): Promise<T[]> {
+  const all: T[] = [];
+  const page = 1000;
+  for (let from = 0; ; from += page) {
+    const { data, error } = await query(from, from + page - 1);
+    if (error) throw new Error(error.message);
+    all.push(...(data ?? []));
+    if ((data ?? []).length < page) break;
+  }
+  return all;
+}
+
+async function refreshUniverse(service: SupabaseClient, polyKey: string) {
+  let url =
+    `https://api.polygon.io/v3/reference/tickers?market=stocks&type=CS&active=true&limit=1000&apiKey=${polyKey}`;
+  const tickers: string[] = [];
+  for (let page = 0; page < 12 && url; page++) {
+    const resp = await fetch(url);
+    if (!resp.ok) throw new Error(`polygon tickers HTTP ${resp.status}`);
+    const data = await resp.json();
+    for (const r of data?.results ?? []) if (r?.ticker) tickers.push(r.ticker);
+    url = data?.next_url ? `${data.next_url}&apiKey=${polyKey}` : "";
+    if (url) await sleep(POLY_GAP_MS);
+  }
+  if (tickers.length < 1000) throw new Error(`universe suspiciously small: ${tickers.length}`);
+  await service.from("market_universe").delete().neq("ticker", "");
+  for (let i = 0; i < tickers.length; i += 1000) {
+    const { error } = await service
+      .from("market_universe")
+      .upsert(tickers.slice(i, i + 1000).map((t) => ({ ticker: t, refreshed_at: new Date().toISOString() })));
+    if (error) throw new Error(error.message);
+  }
+  return tickers.length;
+}
+
+async function fetchMissingDays(service: SupabaseClient, polyKey: string, max: number) {
+  const wanted = calendarWeekdays(HORIZON_CALENDAR_DAYS);
+  const existing = await readAll<{ trade_date: string }>((from, to) =>
+    service.from("market_daily").select("trade_date").order("trade_date", { ascending: true }).range(from, to),
+  );
+  const have = new Set(existing.map((r) => r.trade_date.slice(0, 10)));
+  const missing = wanted.filter((d) => !have.has(d));
+
+  let fetched = 0;
+  for (const date of missing.slice(0, max)) {
+    const resp = await fetch(
+      `https://api.polygon.io/v2/aggs/grouped/locale/us/market/stocks/${date}?adjusted=true&apiKey=${polyKey}`,
+    );
+    if (resp.status === 429) {
+      await sleep(POLY_GAP_MS);
+      continue;
+    }
+    if (!resp.ok) throw new Error(`polygon grouped HTTP ${resp.status} for ${date}`);
+    const data = await resp.json();
+    const closes: Record<string, number> = {};
+    for (const bar of data?.results ?? []) {
+      if (bar?.T && Number(bar.c) > 0) closes[bar.T] = Number(bar.c);
+    }
+    // Holidays return zero results — store the empty map so we stop retrying.
+    const { error } = await service.from("market_daily").upsert({ trade_date: date, closes });
+    if (error) throw new Error(error.message);
+    fetched += 1;
+    await sleep(POLY_GAP_MS);
+  }
+  return { fetched, remaining: Math.max(0, missing.length - fetched) };
+}
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+  try {
+    const service = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+    const polyKey = Deno.env.get("POLYGON_API_KEY");
+    if (!polyKey) return json({ error: "POLYGON_API_KEY not configured", code: "config" }, 500);
+
+    const body = await req.json().catch(() => ({}));
+    const action = (body?.action as string) ?? "daily";
+
+    if (action === "universe") {
+      const count = await refreshUniverse(service, polyKey);
+      return json({ universe: count });
+    }
+    if (action === "fetch") {
+      const result = await fetchMissingDays(service, polyKey, Math.min(Number(body?.max ?? 5), 8));
+      return json(result);
+    }
+    if (action === "compute") {
+      const { data: unpacked, error: e1 } = await service.rpc("refresh_market_closes");
+      if (e1) throw new Error(e1.message);
+      const { data: computed, error: e2 } = await service.rpc("compute_market_breadth");
+      if (e2) throw new Error(e2.message);
+      return json({ unpacked, computed });
+    }
+    if (action === "daily") {
+      // Weekly-ish universe refresh piggybacks on the daily run (Mondays).
+      if (new Date().getUTCDay() === 1) await refreshUniverse(service, polyKey);
+      const fetched = await fetchMissingDays(service, polyKey, 5);
+      const { data: unpacked, error: e1 } = await service.rpc("refresh_market_closes");
+      if (e1) throw new Error(e1.message);
+      const { data: computed, error: e2 } = await service.rpc("compute_market_breadth");
+      if (e2) throw new Error(e2.message);
+      return json({ ...fetched, unpacked, computed });
+    }
+    return json({ error: `Unknown action: ${action}`, code: "bad_request" }, 400);
+  } catch (e) {
+    console.error("market-breadth error:", e);
+    return json({ error: e instanceof Error ? e.message : "internal", code: "internal" }, 500);
+  }
+});

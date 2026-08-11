@@ -1,5 +1,5 @@
 import { NavLink, Outlet } from "react-router-dom";
-import { Calculator, LineChart, LogOut, NotebookPen, Settings as SettingsIcon, Target } from "lucide-react";
+import { Activity, Calculator, LineChart, LogOut, NotebookPen, Settings as SettingsIcon, Target } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import { ThemeToggle } from "@/components/ThemeToggle";
@@ -16,6 +16,7 @@ export function Layout() {
     { to: "/trades", label: t("nav.trades"), icon: NotebookPen, end: false },
     { to: "/strategies", label: t("nav.strategies"), icon: Target, end: false },
     { to: "/tools", label: t("nav.tools"), icon: Calculator, end: false },
+    { to: "/analysis", label: t("nav.analysis"), icon: Activity, end: false },
     { to: "/settings", label: t("nav.settings"), icon: SettingsIcon, end: false },
   ];
 
