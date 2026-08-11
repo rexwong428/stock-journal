@@ -25,8 +25,10 @@ const isoDay = (ms: number) => new Date(ms).toISOString().slice(0, 10);
 
 function calendarWeekdays(back: number): string[] {
   const out: string[] = [];
-  // Yesterday backwards: same-day grouped data is often not final on the free tier.
-  for (let i = 1; i <= back; i++) {
+  // After 21:00 UTC the US session has closed — include today so the hourly
+  // morning probes can pick the fresh day up as soon as Polygon finalizes it.
+  const startOffset = new Date().getUTCHours() >= 21 ? 0 : 1;
+  for (let i = startOffset; i <= back; i++) {
     const d = new Date(Date.now() - i * 86_400_000);
     const dow = d.getUTCDay();
     if (dow !== 0 && dow !== 6) out.push(isoDay(d.getTime()));
@@ -105,6 +107,7 @@ async function fetchMissingDays(service: SupabaseClient, polyKey: string, max: n
 
   const basketSet = await loadBasketTickers(service);
   let fetched = 0;
+  let notReady = 0;
   for (const date of missing.slice(0, max)) {
     const resp = await fetch(
       `https://api.polygon.io/v2/aggs/grouped/locale/us/market/stocks/${date}?adjusted=true&apiKey=${polyKey}`,
@@ -119,14 +122,22 @@ async function fetchMissingDays(service: SupabaseClient, polyKey: string, max: n
     for (const bar of data?.results ?? []) {
       if (bar?.T && Number(bar.c) > 0) closes[bar.T] = Number(bar.c);
     }
-    // Holidays return zero results — store the empty map so we stop retrying.
+    if (Object.keys(closes).length === 0 && date >= isoDay(Date.now() - dayMs)) {
+      // Empty AND fresh: Polygon may simply not have finalized the session
+      // yet. Skip without marking, so the next hourly probe retries it.
+      notReady += 1;
+      await sleep(POLY_GAP_MS);
+      continue;
+    }
+    // Older empty days are genuine holidays — store the empty map so we stop
+    // retrying them.
     const { error } = await service.from("market_daily").upsert({ trade_date: date, closes });
     if (error) throw new Error(error.message);
     await upsertBasketBars(service, basketSet, date, data?.results ?? []);
     fetched += 1;
     await sleep(POLY_GAP_MS);
   }
-  return { fetched, remaining: Math.max(0, missing.length - fetched) };
+  return { fetched, notReady, remaining: Math.max(0, missing.length - fetched) };
 }
 
 Deno.serve(async (req) => {
@@ -187,11 +198,20 @@ Deno.serve(async (req) => {
       // Weekly-ish universe refresh piggybacks on the daily run (Mondays).
       if (new Date().getUTCDay() === 1) await refreshUniverse(service, polyKey);
       const fetched = await fetchMissingDays(service, polyKey, 5);
-      const { data: unpacked, error: e1 } = await service.rpc("refresh_market_closes");
-      if (e1) throw new Error(e1.message);
-      const { data: computed, error: e2 } = await service.rpc("compute_market_breadth");
-      if (e2) throw new Error(e2.message);
-      return json({ ...fetched, unpacked, computed });
+      let computed: number | null = null;
+      if (fetched.fetched > 0) {
+        const { error: e1 } = await service.rpc("refresh_market_closes");
+        if (e1) throw new Error(e1.message);
+        const { data: c, error: e2 } = await service.rpc("compute_market_breadth");
+        if (e2) throw new Error(e2.message);
+        computed = c;
+      }
+      await service.from("market_fetch_log").insert({
+        fetched: fetched.fetched,
+        not_ready: fetched.notReady ?? 0,
+        computed,
+      });
+      return json({ ...fetched, computed });
     }
     return json({ error: `Unknown action: ${action}`, code: "bad_request" }, 400);
   } catch (e) {
