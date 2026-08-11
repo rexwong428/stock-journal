@@ -161,6 +161,7 @@ export const translations = {
   "analysis.down20": { en: "−20% / 5d", zh: "−20%／5日" },
   "analysis.universe": { en: "Universe", zh: "股票總數" },
   "analysis.reports": { en: "Basket reports", zh: "Basket 報告" },
+  "analysis.rrgTitle": { en: "Basket rotation (RRG)", zh: "Basket 輪動圖（RRG）" },
   "analysis.reportsEmpty": {
     en: "No reports yet — the first one lands after the next US close.",
     zh: "暫未有報告——下一個美股收市後會產生第一份。",

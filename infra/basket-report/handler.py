@@ -1,8 +1,10 @@
 """Lambda entry: run the basket report against basket_bars, upload the PDF to
 Supabase Storage as reports/basket/<latest-trade-date>.pdf."""
 
+import ast
 import datetime
 import os
+import re
 import subprocess
 
 import requests
@@ -48,4 +50,27 @@ def lambda_handler(event, context):
     )
     if resp.status_code not in (200, 201):
         raise RuntimeError(f"storage upload {resp.status_code}: {resp.text[:300]}")
-    return {"date": date, "pdf_bytes": len(pdf)}
+
+    # RRG rotation chart (same data, separate PNG shown inline in the app).
+    src = open("/var/task/report.py").read()
+    match = re.search(r"baskets = (\{.*?\n\})", src, re.S)
+    baskets = ast.literal_eval(match.group(1))
+    buffer_start = (datetime.date.today() - datetime.timedelta(days=550)).isoformat()
+    import rrg  # noqa: E402  (heavy matplotlib import kept off the cold path)
+
+    rrg_date = rrg.generate(baskets, buffer_start, "/tmp/Basket_RRG.png")
+    with open("/tmp/Basket_RRG.png", "rb") as f:
+        png = f.read()
+    resp = requests.post(
+        f"{os.environ['SUPABASE_URL']}/storage/v1/object/reports/basket-rrg/{rrg_date}.png",
+        data=png,
+        headers={
+            "Authorization": f"Bearer {os.environ['SERVICE_ROLE_KEY']}",
+            "Content-Type": "image/png",
+            "x-upsert": "true",
+        },
+        timeout=120,
+    )
+    if resp.status_code not in (200, 201):
+        raise RuntimeError(f"rrg upload {resp.status_code}: {resp.text[:300]}")
+    return {"date": date, "pdf_bytes": len(pdf), "rrg_date": rrg_date, "rrg_bytes": len(png)}
