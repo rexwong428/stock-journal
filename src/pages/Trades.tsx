@@ -5,6 +5,13 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { TradesTable } from "@/components/TradesTable";
 import { TradeFormDialog } from "@/components/TradeFormDialog";
 import { useLanguage } from "@/contexts/LanguageContext";
@@ -17,16 +24,34 @@ import type { Trade } from "@/types/db";
 
 type Filter = "all" | "open" | "closed";
 
+const ACCOUNT_FILTER_KEY = "stock-journal-dashboard-account";
+
 export default function Trades() {
   const { t } = useLanguage();
-  const { data: trades = [], isLoading } = useTrades();
+  const { data: allTrades = [], isLoading } = useTrades();
   const { data: profile } = useProfile();
   const { data: accounts = [] } = useAccounts();
   const { data: prices } = useSymbolPrices();
 
-  // Portfolio NAV (mark-to-market, journal-wide) — denominator for 風險 %.
+  // Shared with the dashboard: pick an account there and this page follows.
+  const [accountId, setAccountId] = useState<string>(() => localStorage.getItem(ACCOUNT_FILTER_KEY) ?? "all");
+  const selectAccount = (id: string) => {
+    setAccountId(id);
+    localStorage.setItem(ACCOUNT_FILTER_KEY, id);
+  };
+  const selectedAccount = accounts.find((a) => a.id === accountId) ?? null;
+  const effectiveAccountId = accountId !== "all" && accounts.length > 0 && !selectedAccount ? "all" : accountId;
+  const trades = useMemo(
+    () => (effectiveAccountId === "all" ? allTrades : allTrades.filter((tr) => tr.account_id === effectiveAccountId)),
+    [allTrades, effectiveAccountId],
+  );
+
+  // NAV (denominator for 風險 %) follows the same scope as the filter.
   const accountsCapital = accounts.reduce((acc, a) => acc + (a.starting_capital ?? 0), 0);
-  const capital = profile?.capital ?? (accountsCapital > 0 ? accountsCapital : null);
+  const capital =
+    selectedAccount?.starting_capital ??
+    profile?.capital ??
+    (accountsCapital > 0 ? accountsCapital : null);
   const nav =
     capital && capital > 0
       ? computeAccountOverview(trades, capital, profile?.risk_pct ?? 3, new Date().getFullYear(), prices).navMarket
@@ -52,7 +77,24 @@ export default function Trades() {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-xl font-bold">{t("trades.title")}</h1>
+        <div className="flex items-center gap-3">
+          <h1 className="text-xl font-bold">{t("trades.title")}</h1>
+          {accounts.length > 0 && (
+            <Select value={effectiveAccountId} onValueChange={selectAccount}>
+              <SelectTrigger className="h-9 w-44">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">{t("dash.allAccounts")}</SelectItem>
+                {accounts.map((account) => (
+                  <SelectItem key={account.id} value={account.id}>
+                    {account.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          )}
+        </div>
         <Button
           size="sm"
           onClick={() => {
