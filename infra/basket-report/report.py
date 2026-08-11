@@ -447,7 +447,6 @@ for (r, c), cell in table_stats.get_celld().items():
             cell.set_text_props(color='#00ff88' if val > 2 else ('#ff4444' if val < 0.5 else '#ffffff'), weight='bold')
 
 fig_table4.savefig(f"{output_dir}/Market_Stats_Table_Slim.png", dpi=300, bbox_inches='tight')
-plt.close(fig_table4)
 
 print("🖼️  【第四階段】繪製三大量化矩陣表格 (Table I, II, III)...")
 # ------------------ 5.1 Table I  ------------------
@@ -480,7 +479,6 @@ for (r, c), cell in table_sec.get_celld().items():
                 cell.set_text_props(color='#000000', fontweight='bold' if is_total else 'normal')
                 
 fig_table1.savefig(f"{output_dir}/Sector_Summary_Table.png", dpi=300, bbox_inches='tight')
-plt.close(fig_table1)
 
 # ------------------ 5.2 Table II ------------------
 def split_text_by_commas(text, words_per_line=3):
@@ -519,7 +517,6 @@ for (r, c), cell in table_rl.get_celld().items():
             txt_color = basket_color_map.get(first_basket[0], '#888888') if first_basket else '#888888'
             cell.set_text_props(color=txt_color, fontweight='bold', horizontalalignment='left', verticalalignment='center')
 fig_table2.savefig(f"{output_dir}/Reclaimed_Lost_Matrix.png", dpi=300, bbox_inches='tight')
-plt.close(fig_table2)
 
 # ------------------ 5.3 Table III ------------------
 fig_table3 = plt.figure(figsize=(11, 26), facecolor='#111111')
@@ -556,7 +553,8 @@ for (r, c), cell in t_all.get_celld().items():
             if v != p[{5:"10MA", 6:"21MA", 7:"50MA", 8:"200MA"}[c]]: chg = True
         if chg: cell.set_facecolor((1.0, 0.65, 0.4, 0.4))
 fig_table3.savefig(f"{output_dir}/Summary_Table_All.png", dpi=300, bbox_inches='tight')
-plt.close(fig_table3)
+# Appended to the PDF after the 86 basket pages (originally PNG-only).
+summary_figs = [fig_table1, fig_table2, fig_table3, fig_table4]
 
 print("📸 【第五階段】批次生成 86 張獨立板塊 K 線圖...")
 for item in ([] if os.environ.get("SKIP_PNG") else rendered_plots_data):
@@ -577,4 +575,7 @@ if rendered_plots_data:
                 draw_base_subplots(fig_pdf, outer_gs[idx].subgridspec(3, 1, height_ratios=[4.6, 0.4, 2.5], hspace=0.06), item, is_pdf=True)
             pdf.savefig(fig_pdf, dpi=200, bbox_inches='tight')
             plt.close(fig_pdf)
+        for fig_sum in summary_figs:
+            pdf.savefig(fig_sum, dpi=200, bbox_inches='tight')
+            plt.close(fig_sum)
 print("✨ 【全任務完璧完成！】")

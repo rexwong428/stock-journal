@@ -44,6 +44,8 @@ export function TradesTable({
   const showTarget = trades.some((t) => t.initial_target !== null);
   const showTrailing = trades.some((t) => t.trailing_stop !== null);
   const entrySpan = 4 + (showTarget ? 1 : 0) + (showTrailing ? 1 : 0);
+  // An all-open view (持倉中 tab) has nothing to say in the 離場 group.
+  const showExit = !full || trades.some((t) => t.status === "closed");
 
   if (trades.length === 0) {
     return <p className="py-10 text-center text-sm text-muted-foreground">{emptyText}</p>;
@@ -70,9 +72,11 @@ export function TradesTable({
               <TableHead colSpan={entrySpan} className={cn("h-7 text-[11px] font-semibold uppercase tracking-wider text-primary", TINT.entry)}>
                 {t("trade.entrySection")}
               </TableHead>
-              <TableHead colSpan={3} className={cn("h-7 text-[11px] font-semibold uppercase tracking-wider text-warning", TINT.exit)}>
-                {t("trade.exitSection")}
-              </TableHead>
+              {showExit && (
+                <TableHead colSpan={3} className={cn("h-7 text-[11px] font-semibold uppercase tracking-wider text-warning", TINT.exit)}>
+                  {t("trade.exitSection")}
+                </TableHead>
+              )}
               <TableHead colSpan={2} className="h-7" />
             </TableRow>
           )}
@@ -101,9 +105,9 @@ export function TradesTable({
                 {showTrailing && <TableHead className={cn("text-right", TINT.entry)}>{t("trade.trailingStop")}</TableHead>}
               </>
             )}
-            <TableHead className={g("exit")}>{t("trade.exitDate")}</TableHead>
-            <TableHead className={cn("text-right", g("exit"))}>{t("trade.exitPrice")}</TableHead>
-            {full && <TableHead className={cn("text-right", TINT.exit)}>{t("trade.commission")}</TableHead>}
+            {showExit && <TableHead className={g("exit")}>{t("trade.exitDate")}</TableHead>}
+            {showExit && <TableHead className={cn("text-right", g("exit"))}>{t("trade.exitPrice")}</TableHead>}
+            {full && showExit && <TableHead className={cn("text-right", TINT.exit)}>{t("trade.commission")}</TableHead>}
             <TableHead className="text-right">{t("trade.days")}</TableHead>
             {full ? <TableHead>{t("trade.sector")}</TableHead> : <TableHead>{t("trade.strategy")}</TableHead>}
           </TableRow>
@@ -234,9 +238,13 @@ export function TradesTable({
                     )}
                   </>
                 )}
-                <TableCell className={cn("whitespace-nowrap", g("exit"))}>{formatDate(trade.exit_date)}</TableCell>
-                <TableCell className={cn("text-right font-stat", g("exit"))}>{num(trade.exit_price, formatUsd)}</TableCell>
-                {full && (
+                {showExit && (
+                  <TableCell className={cn("whitespace-nowrap", g("exit"))}>{formatDate(trade.exit_date)}</TableCell>
+                )}
+                {showExit && (
+                  <TableCell className={cn("text-right font-stat", g("exit"))}>{num(trade.exit_price, formatUsd)}</TableCell>
+                )}
+                {full && showExit && (
                   <TableCell className={cn("text-right font-stat", TINT.exit)}>{formatUsd(trade.commission)}</TableCell>
                 )}
                 <TableCell className="text-right font-stat">{days ?? "—"}</TableCell>
