@@ -49,16 +49,19 @@ async function readAll<T>(query: (from: number, to: number) => PromiseLike<{ dat
 }
 
 async function refreshUniverse(service: SupabaseClient, polyKey: string) {
-  let url =
-    `https://api.polygon.io/v3/reference/tickers?market=stocks&type=CS&active=true&limit=1000&apiKey=${polyKey}`;
+  // Worden-style universe: US common stocks + ADR commons.
   const tickers: string[] = [];
-  for (let page = 0; page < 12 && url; page++) {
-    const resp = await fetch(url);
-    if (!resp.ok) throw new Error(`polygon tickers HTTP ${resp.status}`);
-    const data = await resp.json();
-    for (const r of data?.results ?? []) if (r?.ticker) tickers.push(r.ticker);
-    url = data?.next_url ? `${data.next_url}&apiKey=${polyKey}` : "";
-    if (url) await sleep(POLY_GAP_MS);
+  for (const type of ["CS", "ADRC"]) {
+    let url =
+      `https://api.polygon.io/v3/reference/tickers?market=stocks&type=${type}&active=true&limit=1000&apiKey=${polyKey}`;
+    for (let page = 0; page < 12 && url; page++) {
+      const resp = await fetch(url);
+      if (!resp.ok) throw new Error(`polygon tickers HTTP ${resp.status}`);
+      const data = await resp.json();
+      for (const r of data?.results ?? []) if (r?.ticker) tickers.push(r.ticker);
+      url = data?.next_url ? `${data.next_url}&apiKey=${polyKey}` : "";
+      await sleep(POLY_GAP_MS);
+    }
   }
   if (tickers.length < 1000) throw new Error(`universe suspiciously small: ${tickers.length}`);
   await service.from("market_universe").delete().neq("ticker", "");
@@ -119,8 +122,12 @@ async function fetchMissingDays(service: SupabaseClient, polyKey: string, max: n
     if (!resp.ok) throw new Error(`polygon grouped HTTP ${resp.status} for ${date}`);
     const data = await resp.json();
     const closes: Record<string, number> = {};
+    const volumes: Record<string, number> = {};
     for (const bar of data?.results ?? []) {
-      if (bar?.T && Number(bar.c) > 0) closes[bar.T] = Number(bar.c);
+      if (bar?.T && Number(bar.c) > 0) {
+        closes[bar.T] = Number(bar.c);
+        if (Number(bar.v) > 0) volumes[bar.T] = Number(bar.v);
+      }
     }
     if (Object.keys(closes).length === 0 && date >= isoDay(Date.now() - dayMs)) {
       // Empty AND fresh: Polygon may simply not have finalized the session
@@ -131,7 +138,7 @@ async function fetchMissingDays(service: SupabaseClient, polyKey: string, max: n
     }
     // Older empty days are genuine holidays — store the empty map so we stop
     // retrying them.
-    const { error } = await service.from("market_daily").upsert({ trade_date: date, closes });
+    const { error } = await service.from("market_daily").upsert({ trade_date: date, closes, volumes });
     if (error) throw new Error(error.message);
     await upsertBasketBars(service, basketSet, date, data?.results ?? []);
     fetched += 1;
