@@ -5,10 +5,11 @@ RS-Momentum approximation with a 5-trading-day trail per basket, quadrant
 shading, category colouring and quadrant counts. Data comes from basket_bars
 via adapter (same cache the report uses).
 
-RS math (standard open approximation of the JdK indicators):
-    rs        = 100 · basket_index / VTI
-    rs_ratio  = 100 · rs / SMA(rs, 63)
-    rs_mom    = 100 · rs_ratio / SMA(rs_ratio, 21)
+RS math (smoothed z-score approximation of the JdK indicators — raw daily
+ratios are far too jagged to plot):
+    rs        = 100 · basket_index / VTI, smoothed with a 5-day EMA
+    rs_ratio  = 100 + zscore(rs_smooth, 63)
+    rs_mom    = 100 + zscore(5-day change of rs_ratio, 63)
 """
 
 import os
@@ -72,7 +73,7 @@ BASKET_CATEGORY = {
 CATEGORY_OF = {name: cat for cat, names in BASKET_CATEGORY.items() for name in names}
 
 RS_WINDOW = 63
-MOM_WINDOW = 21
+MOM_WINDOW = 5
 TRAIL_DAYS = 5
 
 
@@ -96,9 +97,14 @@ def generate(baskets: dict, buffer_start: str, out_path: str) -> str:
         if len(cols) < 2:
             continue
         index = _equal_weight_index(close_all[cols])
-        rs = 100 * index / vti
-        rs_ratio = 100 * rs / rs.rolling(RS_WINDOW).mean()
-        rs_mom = 100 * rs_ratio / rs_ratio.rolling(MOM_WINDOW).mean()
+        rs = (100 * index / vti).ewm(span=5, adjust=False).mean()
+        mean = rs.rolling(RS_WINDOW).mean()
+        std = rs.rolling(RS_WINDOW).std()
+        rs_ratio = 100 + (rs - mean) / std
+        mom_raw = rs_ratio.diff(MOM_WINDOW)
+        mom_mean = mom_raw.rolling(RS_WINDOW).mean()
+        mom_std = mom_raw.rolling(RS_WINDOW).std()
+        rs_mom = 100 + (mom_raw - mom_mean) / mom_std
         tail_x = rs_ratio.dropna().iloc[-TRAIL_DAYS:]
         tail_y = rs_mom.dropna().iloc[-TRAIL_DAYS:]
         if len(tail_x) < 2 or len(tail_y) < 2:

@@ -10,7 +10,38 @@ import subprocess
 import requests
 
 
+def _latest_bars_date():
+    import psycopg2
+
+    conn = psycopg2.connect(os.environ["SUPABASE_DB_URL"])
+    try:
+        with conn.cursor() as cur:
+            cur.execute("select max(trade_date) from public.basket_bars where ticker <> '_HOLIDAY_'")
+            row = cur.fetchone()
+            return row[0].isoformat() if row and row[0] else None
+    finally:
+        conn.close()
+
+
+def _report_exists(date):
+    resp = requests.head(
+        f"{os.environ['SUPABASE_URL']}/storage/v1/object/reports/basket/{date}.pdf",
+        headers={"Authorization": f"Bearer {os.environ['SERVICE_ROLE_KEY']}"},
+        timeout=30,
+    )
+    return resp.status_code == 200
+
+
 def lambda_handler(event, context):
+    # Hourly-probe guard: generate only when the newest session's bars have
+    # landed AND its PDF is not in storage yet. Everything else is a cheap
+    # no-op, so the schedule can fire every hour alongside the breadth probes.
+    latest = _latest_bars_date()
+    if latest is None:
+        return {"skipped": "no bars"}
+    if not (event or {}).get("force") and _report_exists(latest):
+        return {"skipped": "already generated", "date": latest}
+
     env = dict(
         os.environ,
         SKIP_PNG="1",
