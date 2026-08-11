@@ -44,6 +44,9 @@ function RegimeCard({
   );
 }
 
+const HEAD = "px-2 py-1.5 text-right text-[11px] whitespace-nowrap";
+const CELL = "px-2 py-1.5 text-right font-stat text-[13px] whitespace-nowrap";
+
 const fmt = (v: number | null) => (v === null ? "—" : v.toLocaleString("en-US"));
 const fmtRatio = (v: number | null) => (v === null ? "—" : v.toFixed(2));
 
@@ -131,78 +134,76 @@ export default function Analysis() {
                     >
                       {t("analysis.secondaryGroup")}
                     </TableHead>
-                    <TableHead colSpan={3} className="h-7" />
+                    <TableHead colSpan={2} className="h-7" />
                   </TableRow>
                   <TableRow>
-                    <TableHead>{t("analysis.date")}</TableHead>
-                    <TableHead className="text-right bg-primary/[0.05]">{t("analysis.up4")}</TableHead>
-                    <TableHead className="text-right bg-primary/[0.05]">{t("analysis.down4")}</TableHead>
-                    <TableHead className="text-right bg-primary/[0.05]">{t("analysis.ratio5")}</TableHead>
-                    <TableHead className="text-right bg-primary/[0.05]">{t("analysis.ratio10")}</TableHead>
-                    <TableHead className="text-right bg-warning/[0.07]">{t("analysis.up25q")}</TableHead>
-                    <TableHead className="text-right bg-warning/[0.07]">{t("analysis.down25q")}</TableHead>
-                    <TableHead className="text-right bg-warning/[0.07]">{t("analysis.up25m")}</TableHead>
-                    <TableHead className="text-right bg-warning/[0.07]">{t("analysis.down25m")}</TableHead>
-                    <TableHead className="text-right bg-warning/[0.07]">{t("analysis.up50m")}</TableHead>
-                    <TableHead className="text-right bg-warning/[0.07]">{t("analysis.down50m")}</TableHead>
-                    <TableHead className="text-right bg-warning/[0.07]">{t("analysis.up13")}</TableHead>
-                    <TableHead className="text-right bg-warning/[0.07]">{t("analysis.down13")}</TableHead>
-                    <TableHead className="text-right bg-warning/[0.07]">{t("analysis.up20")}</TableHead>
-                    <TableHead className="text-right bg-warning/[0.07]">{t("analysis.down20")}</TableHead>
-                    <TableHead className="text-right">{t("analysis.universe")}</TableHead>
-                    <TableHead className="text-right">T2108</TableHead>
-                    <TableHead className="text-right">SPY</TableHead>
+                    <TableHead className="px-2 py-1.5 text-[11px] whitespace-nowrap">{t("analysis.date")}</TableHead>
+                    <TableHead className={cn(HEAD, "bg-primary/[0.05]")}>{t("analysis.up4")}</TableHead>
+                    <TableHead className={cn(HEAD, "bg-primary/[0.05]")}>{t("analysis.down4")}</TableHead>
+                    <TableHead className={cn(HEAD, "bg-primary/[0.05]")}>{t("analysis.ratio5")}</TableHead>
+                    <TableHead className={cn(HEAD, "bg-primary/[0.05]")}>{t("analysis.ratio10")}</TableHead>
+                    <TableHead className={cn(HEAD, "bg-warning/[0.07]")}>{t("analysis.up25q")}</TableHead>
+                    <TableHead className={cn(HEAD, "bg-warning/[0.07]")}>{t("analysis.down25q")}</TableHead>
+                    <TableHead className={cn(HEAD, "bg-warning/[0.07]")}>{t("analysis.up25m")}</TableHead>
+                    <TableHead className={cn(HEAD, "bg-warning/[0.07]")}>{t("analysis.down25m")}</TableHead>
+                    <TableHead className={cn(HEAD, "bg-warning/[0.07]")}>{t("analysis.up50m")}</TableHead>
+                    <TableHead className={cn(HEAD, "bg-warning/[0.07]")}>{t("analysis.down50m")}</TableHead>
+                    <TableHead className={cn(HEAD, "bg-warning/[0.07]")}>{t("analysis.up13")}</TableHead>
+                    <TableHead className={cn(HEAD, "bg-warning/[0.07]")}>{t("analysis.down13")}</TableHead>
+                    <TableHead className={cn(HEAD, "bg-warning/[0.07]")}>{t("analysis.up20")}</TableHead>
+                    <TableHead className={cn(HEAD, "bg-warning/[0.07]")}>{t("analysis.down20")}</TableHead>
+                    <TableHead className={HEAD}>T2108</TableHead>
+                    <TableHead className={HEAD}>SPY</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {rows.map((row) => (
                     <TableRow key={row.trade_date}>
-                      <TableCell className="whitespace-nowrap font-medium">{row.trade_date}</TableCell>
-                      <TableCell className={cn("text-right font-stat", pairClass(row.up4, row.down4, "up"))}>
+                      <TableCell className="px-2 py-1.5 whitespace-nowrap font-medium text-[13px]">{row.trade_date.slice(5)}</TableCell>
+                      <TableCell className={cn(CELL, pairClass(row.up4, row.down4, "up"))}>
                         {fmt(row.up4)}
                       </TableCell>
-                      <TableCell className={cn("text-right font-stat", pairClass(row.down4, row.up4, "down"))}>
+                      <TableCell className={cn(CELL, pairClass(row.down4, row.up4, "down"))}>
                         {fmt(row.down4)}
                       </TableCell>
-                      <TableCell className={cn("text-right font-stat", ratioClass(row.ratio5))}>
+                      <TableCell className={cn(CELL, ratioClass(row.ratio5))}>
                         {fmtRatio(row.ratio5)}
                       </TableCell>
-                      <TableCell className={cn("text-right font-stat", ratioClass(row.ratio10))}>
+                      <TableCell className={cn(CELL, ratioClass(row.ratio10))}>
                         {fmtRatio(row.ratio10)}
                       </TableCell>
-                      <TableCell className={cn("text-right font-stat", pairClass(row.up25q, row.down25q, "up"))}>
+                      <TableCell className={cn(CELL, pairClass(row.up25q, row.down25q, "up"))}>
                         {fmt(row.up25q)}
                       </TableCell>
-                      <TableCell className={cn("text-right font-stat", pairClass(row.down25q, row.up25q, "down"))}>
+                      <TableCell className={cn(CELL, pairClass(row.down25q, row.up25q, "down"))}>
                         {fmt(row.down25q)}
                       </TableCell>
-                      <TableCell className={cn("text-right font-stat", pairClass(row.up25m, row.down25m, "up"))}>
+                      <TableCell className={cn(CELL, pairClass(row.up25m, row.down25m, "up"))}>
                         {fmt(row.up25m)}
                       </TableCell>
-                      <TableCell className={cn("text-right font-stat", pairClass(row.down25m, row.up25m, "down"))}>
+                      <TableCell className={cn(CELL, pairClass(row.down25m, row.up25m, "down"))}>
                         {fmt(row.down25m)}
                       </TableCell>
-                      <TableCell className={cn("text-right font-stat", pairClass(row.up50m, row.down50m, "up"))}>
+                      <TableCell className={cn(CELL, pairClass(row.up50m, row.down50m, "up"))}>
                         {fmt(row.up50m)}
                       </TableCell>
-                      <TableCell className={cn("text-right font-stat", pairClass(row.down50m, row.up50m, "down"))}>
+                      <TableCell className={cn(CELL, pairClass(row.down50m, row.up50m, "down"))}>
                         {fmt(row.down50m)}
                       </TableCell>
-                      <TableCell className={cn("text-right font-stat", pairClass(row.up13_34, row.down13_34, "up"))}>
+                      <TableCell className={cn(CELL, pairClass(row.up13_34, row.down13_34, "up"))}>
                         {fmt(row.up13_34)}
                       </TableCell>
-                      <TableCell className={cn("text-right font-stat", pairClass(row.down13_34, row.up13_34, "down"))}>
+                      <TableCell className={cn(CELL, pairClass(row.down13_34, row.up13_34, "down"))}>
                         {fmt(row.down13_34)}
                       </TableCell>
-                      <TableCell className={cn("text-right font-stat", pairClass(row.up20_5, row.down20_5, "up"))}>
+                      <TableCell className={cn(CELL, pairClass(row.up20_5, row.down20_5, "up"))}>
                         {fmt(row.up20_5)}
                       </TableCell>
-                      <TableCell className={cn("text-right font-stat", pairClass(row.down20_5, row.up20_5, "down"))}>
+                      <TableCell className={cn(CELL, pairClass(row.down20_5, row.up20_5, "down"))}>
                         {fmt(row.down20_5)}
                       </TableCell>
-                      <TableCell className="text-right font-stat text-muted-foreground">{fmt(row.universe)}</TableCell>
-                      <TableCell className="text-right font-stat">{fmtRatio(row.t2108)}</TableCell>
-                      <TableCell className="text-right font-stat">
+                      <TableCell className={CELL}>{fmtRatio(row.t2108)}</TableCell>
+                      <TableCell className={CELL}>
                         {row.spx === null ? "—" : row.spx.toLocaleString("en-US", { minimumFractionDigits: 2 })}
                       </TableCell>
                     </TableRow>
@@ -211,7 +212,10 @@ export default function Analysis() {
               </Table>
             </div>
           )}
-          <p className="mt-3 text-[12px] text-muted-foreground">{t("analysis.footnote")}</p>
+          <p className="mt-3 text-[12px] text-muted-foreground">
+            {t("analysis.footnote")}
+            {latest && ` ・ ${t("analysis.universe")}: ${latest.universe.toLocaleString("en-US")}`}
+          </p>
         </CardContent>
       </Card>
     </div>
