@@ -22,7 +22,7 @@ import { cn } from "@/lib/utils";
 function StatBox({ label, value, tone }: { label: string; value: string; tone?: "profit" | "loss" | null }) {
   return (
     <div className="rounded-md border border-border p-3">
-      <p className="text-[10px] uppercase tracking-wide text-muted-foreground">{label}</p>
+      <p className="text-[11px] uppercase tracking-wide text-muted-foreground">{label}</p>
       <p className={cn("font-stat text-lg", tone === "profit" && "text-profit", tone === "loss" && "text-loss")}>
         {value}
       </p>

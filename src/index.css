@@ -87,6 +87,12 @@
 }
 
 @layer base {
+  /* Slightly larger global type: every rem-based Tailwind size scales off
+     this (16px default → 17px ≈ +6%). */
+  html {
+    font-size: 17px;
+  }
+
   * {
     @apply border-border;
   }

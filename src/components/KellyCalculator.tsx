@@ -65,11 +65,11 @@ export function KellyCalculator({ nav, stats }: { nav: number | null; stats: Tra
 
         <div className="grid grid-cols-2 gap-2">
           <div className="rounded-md bg-muted px-3 py-2">
-            <p className="text-[11px] uppercase tracking-wide text-muted-foreground">{t("kelly.position")}</p>
+            <p className="text-[12px] uppercase tracking-wide text-muted-foreground">{t("kelly.position")}</p>
             <p className="font-stat text-xl">{result ? formatPercent(result.kelly) : "—"}</p>
           </div>
           <div className="rounded-md bg-muted px-3 py-2">
-            <p className="text-[11px] uppercase tracking-wide text-muted-foreground">{t("kelly.fractionalPosition")}</p>
+            <p className="text-[12px] uppercase tracking-wide text-muted-foreground">{t("kelly.fractionalPosition")}</p>
             <p className="font-stat text-xl">
               {result ? formatPercent(result.fractional) : "—"}
               {result && result.fractional > 0 && nav !== null && nav > 0 && (
@@ -82,7 +82,7 @@ export function KellyCalculator({ nav, stats }: { nav: number | null; stats: Tra
         </div>
 
         {actual && (
-          <p className="text-[11px] text-muted-foreground">
+          <p className="text-[12px] text-muted-foreground">
             {t("kelly.actualHint")}: {t("kelly.winRate").replace(" %", "")} {formatPercent(actual.winRate)}
             {actual.rr !== null && ` · RR ${actual.rr.toFixed(2)}`}
           </p>

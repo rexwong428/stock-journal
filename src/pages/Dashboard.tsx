@@ -42,7 +42,7 @@ function MiniStat({
 }) {
   return (
     <div>
-      <p className="truncate text-[10px] font-medium uppercase tracking-wide text-muted-foreground">{label}</p>
+      <p className="truncate text-[11px] font-medium uppercase tracking-wide text-muted-foreground">{label}</p>
       <p
         className={cn(
           "mt-0.5 font-stat text-base",
@@ -140,7 +140,7 @@ export default function Dashboard() {
               </TooltipTrigger>
               <TooltipContent>{t("dash.quotesAuto")}</TooltipContent>
             </Tooltip>
-            <p className="mt-0.5 text-[10px] text-muted-foreground">
+            <p className="mt-0.5 text-[11px] text-muted-foreground">
               {quotesUpdatedAt
                 ? `${t("dash.quotesUpdatedAt")} ${new Date(quotesUpdatedAt).toLocaleString(undefined, {
                     month: "2-digit",

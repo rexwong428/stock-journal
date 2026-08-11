@@ -28,7 +28,7 @@ export const STRATEGY_COLORS = [
 function CardStat({ label, value, positive }: { label: string; value: string; positive?: boolean | null }) {
   return (
     <div>
-      <p className="text-[10px] uppercase tracking-wide text-muted-foreground">{label}</p>
+      <p className="text-[11px] uppercase tracking-wide text-muted-foreground">{label}</p>
       <p
         className={cn(
           "font-stat text-sm",

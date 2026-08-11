@@ -112,15 +112,15 @@ export function PositionSizeCalculator({
 
         <div className="grid grid-cols-3 gap-2 text-center">
           <div>
-            <p className="text-[11px] text-muted-foreground">{t("sizing.riskUsd")}</p>
+            <p className="text-[12px] text-muted-foreground">{t("sizing.riskUsd")}</p>
             <p className="font-stat text-sm">{result ? formatUsd(result.riskAmount) : "—"}</p>
           </div>
           <div>
-            <p className="text-[11px] text-muted-foreground">{t("sizing.cost")}</p>
+            <p className="text-[12px] text-muted-foreground">{t("sizing.cost")}</p>
             <p className="font-stat text-sm">{result ? formatUsd(result.cost, { whole: true }) : "—"}</p>
           </div>
           <div>
-            <p className="text-[11px] text-muted-foreground">{t("sizing.ofCapital")}</p>
+            <p className="text-[12px] text-muted-foreground">{t("sizing.ofCapital")}</p>
             <p className="font-stat text-sm">
               {result?.capitalPct !== null && result?.capitalPct !== undefined
                 ? formatPercent(result.capitalPct)
@@ -130,12 +130,12 @@ export function PositionSizeCalculator({
         </div>
 
         {oneR !== null && nav !== null ? (
-          <p className="text-[11px] text-muted-foreground">
+          <p className="text-[12px] text-muted-foreground">
             NAV {formatUsd(nav)} × {pctValid ? formatPercent(pct / 100) : "—"} = 1R {formatUsd(oneR)}
             {result && ` · ${t("sizing.riskPerShare")}: ${formatUsd(result.riskPerShare)}`}
           </p>
         ) : (
-          <p className="text-[11px] text-muted-foreground">{t("overview.setCapital")}</p>
+          <p className="text-[12px] text-muted-foreground">{t("overview.setCapital")}</p>
         )}
       </CardContent>
     </Card>

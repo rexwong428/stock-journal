@@ -53,19 +53,19 @@ export function TradesTable({
         <TableHeader>
           {full && (
             <TableRow className="border-b-0 hover:bg-transparent">
-              <TableHead colSpan={4} className="h-7 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+              <TableHead colSpan={4} className="h-7 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                 {t("table.groupBasic")}
               </TableHead>
-              <TableHead colSpan={6} className={cn("h-7 text-[10px] font-semibold uppercase tracking-wider text-primary", TINT.entry)}>
+              <TableHead colSpan={6} className={cn("h-7 text-[11px] font-semibold uppercase tracking-wider text-primary", TINT.entry)}>
                 {t("trade.entrySection")}
               </TableHead>
-              <TableHead colSpan={3} className={cn("h-7 text-[10px] font-semibold uppercase tracking-wider text-warning", TINT.exit)}>
+              <TableHead colSpan={3} className={cn("h-7 text-[11px] font-semibold uppercase tracking-wider text-warning", TINT.exit)}>
                 {t("trade.exitSection")}
               </TableHead>
-              <TableHead colSpan={2} className={cn("h-7 text-[10px] font-semibold uppercase tracking-wider text-loss", TINT.risk)}>
+              <TableHead colSpan={2} className={cn("h-7 text-[11px] font-semibold uppercase tracking-wider text-loss", TINT.risk)}>
                 {t("table.groupRisk")}
               </TableHead>
-              <TableHead colSpan={4} className={cn("h-7 text-[10px] font-semibold uppercase tracking-wider text-profit", TINT.perf)}>
+              <TableHead colSpan={4} className={cn("h-7 text-[11px] font-semibold uppercase tracking-wider text-profit", TINT.perf)}>
                 {t("table.groupPerf")}
               </TableHead>
               <TableHead colSpan={2} className="h-7" />
@@ -141,7 +141,7 @@ export function TradesTable({
                     <Badge
                       variant="outline"
                       className={cn(
-                        "px-1.5 text-[10px]",
+                        "px-1.5 text-[11px]",
                         trade.direction === "long"
                           ? "border-profit/40 text-profit"
                           : "border-loss/40 text-loss",
@@ -162,7 +162,7 @@ export function TradesTable({
                   </TableCell>
                 )}
                 <TableCell>
-                  <Badge variant={trade.status === "open" ? "default" : "secondary"} className="text-[10px]">
+                  <Badge variant={trade.status === "open" ? "default" : "secondary"} className="text-[11px]">
                     {trade.status === "open" ? t("trades.open") : t("trades.closed")}
                   </Badge>
                 </TableCell>

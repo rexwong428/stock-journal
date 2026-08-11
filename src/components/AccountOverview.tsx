@@ -11,7 +11,7 @@ import { cn } from "@/lib/utils";
 function GroupTitle({ label, className }: { label: string; className?: string }) {
   return (
     <div className="flex items-center gap-2 pb-1.5">
-      <span className={cn("text-[10px] font-semibold uppercase tracking-wider", className)}>{label}</span>
+      <span className={cn("text-[11px] font-semibold uppercase tracking-wider", className)}>{label}</span>
       <div className="flex-1">
         <Separator />
       </div>
@@ -138,7 +138,7 @@ export function AccountOverview({
           />
           <Row label="PDD NAV" value={formatUsd(o.pddNav)} valueClass={pddClass(o.pddPct)} />
         </div>
-        <p className="mt-1 text-[11px] text-muted-foreground sm:col-span-3">
+        <p className="mt-1 text-[12px] text-muted-foreground sm:col-span-3">
           {!marked && t("overview.costBasisNote")}
           {marked && unpricedOpen > 0 && (
             <span className="text-warning">
