@@ -10,6 +10,15 @@ import { tradeQuoteKey } from "@/lib/quotes";
 import type { Trade } from "@/types/db";
 import { cn } from "@/lib/utils";
 
+// Column groups (full variant), mirroring the trade form's sections — each
+// group shares a subtle theme-token tint like the original spreadsheet.
+const TINT = {
+  entry: "bg-primary/[0.05]",
+  exit: "bg-warning/[0.07]",
+  risk: "bg-loss/[0.05]",
+  perf: "bg-profit/[0.06]",
+} as const;
+
 export function TradesTable({
   trades,
   onRowClick,
@@ -25,6 +34,8 @@ export function TradesTable({
   const { t, langPick } = useLanguage();
   const { data: prices } = useSymbolPrices();
   const full = variant === "full";
+  // Tints only in the full (grouped) table; the compact dashboard stays flat.
+  const g = (key: keyof typeof TINT) => (full ? TINT[key] : undefined);
 
   if (trades.length === 0) {
     return <p className="py-10 text-center text-sm text-muted-foreground">{emptyText}</p>;
@@ -37,34 +48,54 @@ export function TradesTable({
     <div className="overflow-x-auto">
       <Table>
         <TableHeader>
+          {full && (
+            <TableRow className="border-b-0 hover:bg-transparent">
+              <TableHead colSpan={4} className="h-7 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                {t("table.groupBasic")}
+              </TableHead>
+              <TableHead colSpan={6} className={cn("h-7 text-[10px] font-semibold uppercase tracking-wider text-primary", TINT.entry)}>
+                {t("trade.entrySection")}
+              </TableHead>
+              <TableHead colSpan={3} className={cn("h-7 text-[10px] font-semibold uppercase tracking-wider text-warning", TINT.exit)}>
+                {t("trade.exitSection")}
+              </TableHead>
+              <TableHead colSpan={2} className={cn("h-7 text-[10px] font-semibold uppercase tracking-wider text-loss", TINT.risk)}>
+                {t("table.groupRisk")}
+              </TableHead>
+              <TableHead colSpan={4} className={cn("h-7 text-[10px] font-semibold uppercase tracking-wider text-profit", TINT.perf)}>
+                {t("table.groupPerf")}
+              </TableHead>
+              <TableHead colSpan={2} className="h-7" />
+            </TableRow>
+          )}
           <TableRow>
             <TableHead>{t("trade.symbol")}</TableHead>
             {full && <TableHead>{t("trade.assetClass")}</TableHead>}
             {full && <TableHead>{t("trade.strategy")}</TableHead>}
             <TableHead>{t("trade.status")}</TableHead>
-            <TableHead>{t("trade.entryDate")}</TableHead>
-            <TableHead className="text-right">{t("trade.entryPrice")}</TableHead>
-            <TableHead className="text-right">{t("trade.quantity")}</TableHead>
+            <TableHead className={g("entry")}>{t("trade.entryDate")}</TableHead>
+            <TableHead className={cn("text-right", g("entry"))}>{t("trade.entryPrice")}</TableHead>
+            <TableHead className={cn("text-right", g("entry"))}>{t("trade.quantity")}</TableHead>
             {full && (
               <>
-                <TableHead className="text-right">{t("trade.initialStop")}</TableHead>
-                <TableHead className="text-right">{t("trade.initialTarget")}</TableHead>
-                <TableHead className="text-right">{t("trade.trailingStop")}</TableHead>
+                <TableHead className={cn("text-right", TINT.entry)}>{t("trade.initialStop")}</TableHead>
+                <TableHead className={cn("text-right", TINT.entry)}>{t("trade.initialTarget")}</TableHead>
+                <TableHead className={cn("text-right", TINT.entry)}>{t("trade.trailingStop")}</TableHead>
               </>
             )}
-            <TableHead>{t("trade.exitDate")}</TableHead>
-            <TableHead className="text-right">{t("trade.exitPrice")}</TableHead>
+            <TableHead className={g("exit")}>{t("trade.exitDate")}</TableHead>
+            <TableHead className={cn("text-right", g("exit"))}>{t("trade.exitPrice")}</TableHead>
             {full && (
               <>
-                <TableHead className="text-right">{t("trade.commission")}</TableHead>
-                <TableHead className="text-right">{t("trade.riskAmount")}</TableHead>
-                <TableHead className="text-right">{t("trade.riskPct")}</TableHead>
+                <TableHead className={cn("text-right", TINT.exit)}>{t("trade.commission")}</TableHead>
+                <TableHead className={cn("text-right", TINT.risk)}>{t("trade.riskAmount")}</TableHead>
+                <TableHead className={cn("text-right", TINT.risk)}>{t("trade.riskPct")}</TableHead>
               </>
             )}
-            <TableHead className="text-right">{t("trade.pnl")}</TableHead>
-            {full && <TableHead className="text-right">{t("trade.pnlPct")}</TableHead>}
-            <TableHead className="text-right">{t("trade.pnlR")}</TableHead>
-            {full && <TableHead className="text-right">{t("trade.marketPrice")}</TableHead>}
+            <TableHead className={cn("text-right", g("perf"))}>{t("trade.pnl")}</TableHead>
+            {full && <TableHead className={cn("text-right", TINT.perf)}>{t("trade.pnlPct")}</TableHead>}
+            <TableHead className={cn("text-right", g("perf"))}>{t("trade.pnlR")}</TableHead>
+            {full && <TableHead className={cn("text-right", TINT.perf)}>{t("trade.marketPrice")}</TableHead>}
             <TableHead className="text-right">{t("trade.days")}</TableHead>
             {full ? <TableHead>{t("trade.sector")}</TableHead> : <TableHead>{t("trade.strategy")}</TableHead>}
           </TableRow>
@@ -129,32 +160,35 @@ export function TradesTable({
                     {trade.status === "open" ? t("trades.open") : t("trades.closed")}
                   </Badge>
                 </TableCell>
-                <TableCell className="whitespace-nowrap">{formatDate(trade.entry_date)}</TableCell>
-                <TableCell className="text-right font-stat">{formatUsd(trade.entry_price)}</TableCell>
-                <TableCell className="text-right font-stat">{formatNumber(trade.quantity, 4)}</TableCell>
+                <TableCell className={cn("whitespace-nowrap", g("entry"))}>{formatDate(trade.entry_date)}</TableCell>
+                <TableCell className={cn("text-right font-stat", g("entry"))}>{formatUsd(trade.entry_price)}</TableCell>
+                <TableCell className={cn("text-right font-stat", g("entry"))}>{formatNumber(trade.quantity, 4)}</TableCell>
                 {full && (
                   <>
-                    <TableCell className="text-right font-stat">{num(trade.initial_stop, formatUsd)}</TableCell>
-                    <TableCell className="text-right font-stat">{num(trade.initial_target, formatUsd)}</TableCell>
-                    <TableCell className="text-right font-stat">{num(trade.trailing_stop, formatUsd)}</TableCell>
+                    <TableCell className={cn("text-right font-stat", TINT.entry)}>{num(trade.initial_stop, formatUsd)}</TableCell>
+                    <TableCell className={cn("text-right font-stat", TINT.entry)}>{num(trade.initial_target, formatUsd)}</TableCell>
+                    <TableCell className={cn("text-right font-stat", TINT.entry)}>{num(trade.trailing_stop, formatUsd)}</TableCell>
                   </>
                 )}
-                <TableCell className="whitespace-nowrap">{formatDate(trade.exit_date)}</TableCell>
-                <TableCell className="text-right font-stat">{num(trade.exit_price, formatUsd)}</TableCell>
+                <TableCell className={cn("whitespace-nowrap", g("exit"))}>{formatDate(trade.exit_date)}</TableCell>
+                <TableCell className={cn("text-right font-stat", g("exit"))}>{num(trade.exit_price, formatUsd)}</TableCell>
                 {full && (
                   <>
-                    <TableCell className="text-right font-stat">{formatUsd(trade.commission)}</TableCell>
-                    <TableCell className="text-right font-stat">{num(trade.risk_amount, formatUsd)}</TableCell>
-                    <TableCell className="text-right font-stat">{riskPct === null ? "—" : formatPercent(riskPct)}</TableCell>
+                    <TableCell className={cn("text-right font-stat", TINT.exit)}>{formatUsd(trade.commission)}</TableCell>
+                    <TableCell className={cn("text-right font-stat", TINT.risk)}>{num(trade.risk_amount, formatUsd)}</TableCell>
+                    <TableCell className={cn("text-right font-stat", TINT.risk)}>
+                      {riskPct === null ? "—" : formatPercent(riskPct)}
+                    </TableCell>
                   </>
                 )}
-                <TableCell className="text-right font-stat">
+                <TableCell className={cn("text-right font-stat", g("perf"))}>
                   <PnlValue value={displayPnl} />
                 </TableCell>
                 {full && (
                   <TableCell
                     className={cn(
                       "text-right font-stat",
+                      TINT.perf,
                       pnlPct !== null && pnlPct > 0 && "text-profit",
                       pnlPct !== null && pnlPct < 0 && "text-loss",
                     )}
@@ -165,6 +199,7 @@ export function TradesTable({
                 <TableCell
                   className={cn(
                     "text-right font-stat",
+                    g("perf"),
                     r !== null && r > 0 && "text-profit",
                     r !== null && r < 0 && "text-loss",
                   )}
@@ -172,7 +207,7 @@ export function TradesTable({
                   {formatR(r)}
                 </TableCell>
                 {full && (
-                  <TableCell className="text-right font-stat">
+                  <TableCell className={cn("text-right font-stat", TINT.perf)}>
                     {marketPrice === null ? <span className="text-muted-foreground">—</span> : formatUsd(marketPrice)}
                   </TableCell>
                 )}

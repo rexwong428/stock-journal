@@ -168,6 +168,9 @@ export const translations = {
   "trades.search": { en: "Search symbol…", zh: "搜尋代號…" },
   "trades.empty": { en: "No trades found", zh: "沒有符合的交易" },
   "trades.saved": { en: "Trade saved", zh: "交易已儲存" },
+  "table.groupBasic": { en: "Info", zh: "基本" },
+  "table.groupRisk": { en: "Risk", zh: "風險" },
+  "table.groupPerf": { en: "Performance", zh: "表現" },
   "trades.deleted": { en: "Trade deleted", zh: "交易已刪除" },
 
   // Trade fields
