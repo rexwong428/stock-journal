@@ -212,15 +212,24 @@ export function TradeFormDialog({
     if (qty === null) next.quantity = required;
     else if (Number.isNaN(qty) || qty <= 0) next.quantity = invalid;
 
+    // Options routinely expire worthless — exit at exactly 0 is legitimate
+    // there. Other classes keep the > 0 guard against fat-finger zeros.
+    const allowZeroExit = form.asset_class === "option";
     const exitPrice = parseNumber(form.exit_price);
-    if (exitPrice !== null && (Number.isNaN(exitPrice) || exitPrice <= 0)) next.exit_price = invalid;
+    if (
+      exitPrice !== null &&
+      (Number.isNaN(exitPrice) || exitPrice < 0 || (exitPrice === 0 && !allowZeroExit))
+    ) {
+      next.exit_price = invalid;
+    }
     const commissionValue = parseNumber(form.commission);
     if (commissionValue !== null && (Number.isNaN(commissionValue) || commissionValue < 0)) next.commission = invalid;
     const multiplierValue = parseNumber(form.multiplier);
     if (multiplierValue === null || Number.isNaN(multiplierValue) || multiplierValue <= 0) next.multiplier = invalid;
 
     const hasExitDate = form.exit_date !== "";
-    const hasExitPrice = exitPrice !== null && !Number.isNaN(exitPrice) && exitPrice > 0;
+    const hasExitPrice =
+      exitPrice !== null && !Number.isNaN(exitPrice) && (exitPrice > 0 || allowZeroExit);
     if (hasExitDate !== hasExitPrice) {
       next[hasExitDate ? "exit_price" : "exit_date"] = t("form.exitPairHint");
     }
