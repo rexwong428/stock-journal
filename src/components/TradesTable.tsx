@@ -40,6 +40,11 @@ export function TradesTable({
   // Tints only in the full (grouped) table; the compact dashboard stays flat.
   const g = (key: keyof typeof TINT) => (full ? TINT[key] : undefined);
 
+  // Sparse columns appear only when some visible row actually uses them.
+  const showTarget = trades.some((t) => t.initial_target !== null);
+  const showTrailing = trades.some((t) => t.trailing_stop !== null);
+  const entrySpan = 4 + (showTarget ? 1 : 0) + (showTrailing ? 1 : 0);
+
   if (trades.length === 0) {
     return <p className="py-10 text-center text-sm text-muted-foreground">{emptyText}</p>;
   }
@@ -56,7 +61,7 @@ export function TradesTable({
               <TableHead colSpan={4} className="h-7 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                 {t("table.groupBasic")}
               </TableHead>
-              <TableHead colSpan={6} className={cn("h-7 text-[11px] font-semibold uppercase tracking-wider text-primary", TINT.entry)}>
+              <TableHead colSpan={entrySpan} className={cn("h-7 text-[11px] font-semibold uppercase tracking-wider text-primary", TINT.entry)}>
                 {t("trade.entrySection")}
               </TableHead>
               <TableHead colSpan={3} className={cn("h-7 text-[11px] font-semibold uppercase tracking-wider text-warning", TINT.exit)}>
@@ -82,8 +87,8 @@ export function TradesTable({
             {full && (
               <>
                 <TableHead className={cn("text-right", TINT.entry)}>{t("trade.initialStop")}</TableHead>
-                <TableHead className={cn("text-right", TINT.entry)}>{t("trade.initialTarget")}</TableHead>
-                <TableHead className={cn("text-right", TINT.entry)}>{t("trade.trailingStop")}</TableHead>
+                {showTarget && <TableHead className={cn("text-right", TINT.entry)}>{t("trade.initialTarget")}</TableHead>}
+                {showTrailing && <TableHead className={cn("text-right", TINT.entry)}>{t("trade.trailingStop")}</TableHead>}
               </>
             )}
             <TableHead className={g("exit")}>{t("trade.exitDate")}</TableHead>
@@ -183,8 +188,12 @@ export function TradesTable({
                 {full && (
                   <>
                     <TableCell className={cn("text-right font-stat", TINT.entry)}>{num(trade.initial_stop, formatUsd)}</TableCell>
-                    <TableCell className={cn("text-right font-stat", TINT.entry)}>{num(trade.initial_target, formatUsd)}</TableCell>
-                    <TableCell className={cn("text-right font-stat", TINT.entry)}>{num(trade.trailing_stop, formatUsd)}</TableCell>
+                    {showTarget && (
+                      <TableCell className={cn("text-right font-stat", TINT.entry)}>{num(trade.initial_target, formatUsd)}</TableCell>
+                    )}
+                    {showTrailing && (
+                      <TableCell className={cn("text-right font-stat", TINT.entry)}>{num(trade.trailing_stop, formatUsd)}</TableCell>
+                    )}
                   </>
                 )}
                 <TableCell className={cn("whitespace-nowrap", g("exit"))}>{formatDate(trade.exit_date)}</TableCell>
