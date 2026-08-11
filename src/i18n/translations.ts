@@ -172,6 +172,7 @@ export const translations = {
   "trades.empty": { en: "No trades found", zh: "沒有符合的交易" },
   "trades.saved": { en: "Trade saved", zh: "交易已儲存" },
   "table.groupBasic": { en: "Info", zh: "基本" },
+  "overview.groupFunds": { en: "Funds", zh: "資金" },
   "table.groupRisk": { en: "Risk", zh: "風險" },
   "table.groupPerf": { en: "Performance", zh: "表現" },
   "trades.deleted": { en: "Trade deleted", zh: "交易已刪除" },

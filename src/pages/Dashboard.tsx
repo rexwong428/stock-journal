@@ -3,7 +3,6 @@ import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { StatCard } from "@/components/StatCard";
 import { TradesTable } from "@/components/TradesTable";
 import { TradeFormDialog } from "@/components/TradeFormDialog";
 import { AccountOverview } from "@/components/AccountOverview";
@@ -19,6 +18,7 @@ import {
 } from "@/components/ui/select";
 import { RefreshCw } from "lucide-react";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { cn } from "@/lib/utils";
 import { formatNumber, formatPercent, formatUsd } from "@/lib/format";
 import { computeStats } from "@/services/stats";
 import { useAccounts } from "@/hooks/useAccounts";
@@ -29,6 +29,32 @@ import { useProfile } from "@/hooks/useProfile";
 import type { Trade } from "@/types/db";
 
 const ACCOUNT_FILTER_KEY = "stock-journal-dashboard-account";
+
+// Secondary stats — a dense strip, deliberately smaller than the overview.
+function MiniStat({
+  label,
+  value,
+  tone = "neutral",
+}: {
+  label: string;
+  value: string;
+  tone?: "neutral" | "profit" | "loss";
+}) {
+  return (
+    <div>
+      <p className="truncate text-[10px] font-medium uppercase tracking-wide text-muted-foreground">{label}</p>
+      <p
+        className={cn(
+          "mt-0.5 font-stat text-base",
+          tone === "profit" && "text-profit",
+          tone === "loss" && "text-loss",
+        )}
+      >
+        {value}
+      </p>
+    </div>
+  );
+}
 
 export default function Dashboard() {
   const { t } = useLanguage();
@@ -139,34 +165,34 @@ export default function Dashboard() {
 
       <AccountOverview trades={trades} capital={capital} riskPct={riskPct} year={currentYear} prices={prices} />
 
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <StatCard label={t("dash.trades")} value={String(stats.closedCount)} />
-        <StatCard label={t("dash.winRate")} value={formatPercent(stats.winRate)} />
-        <StatCard
-          label={t("dash.totalPnl")}
-          value={formatUsd(stats.totalPnl)}
-          tone={stats.totalPnl > 0 ? "profit" : stats.totalPnl < 0 ? "loss" : "neutral"}
-        />
-        <StatCard label={t("dash.openTrades")} value={String(stats.openCount)} />
-        <StatCard
-          label={t("dash.avgWinR")}
-          value={stats.avgWinR === null ? "—" : `+${stats.avgWinR.toFixed(2)}R`}
-          tone={stats.avgWinR !== null ? "profit" : "neutral"}
-        />
-        <StatCard
-          label={t("dash.avgLossR")}
-          value={stats.avgLossR === null ? "—" : `-${stats.avgLossR.toFixed(2)}R`}
-          tone={stats.avgLossR !== null ? "loss" : "neutral"}
-        />
-        <StatCard
-          label={t("dash.expectancy")}
-          value={stats.expectancyR === null ? "—" : `${stats.expectancyR >= 0 ? "+" : ""}${stats.expectancyR.toFixed(2)}R`}
-          tone={
-            stats.expectancyR === null ? "neutral" : stats.expectancyR >= 0 ? "profit" : "loss"
-          }
-        />
-        <StatCard label={t("dash.profitFactor")} value={formatNumber(stats.profitFactor)} />
-      </div>
+      <Card>
+        <CardContent className="grid grid-cols-4 gap-x-4 gap-y-3 p-4 lg:grid-cols-8">
+          <MiniStat label={t("dash.trades")} value={String(stats.closedCount)} />
+          <MiniStat label={t("dash.winRate")} value={formatPercent(stats.winRate)} />
+          <MiniStat
+            label={t("dash.totalPnl")}
+            value={formatUsd(stats.totalPnl)}
+            tone={stats.totalPnl > 0 ? "profit" : stats.totalPnl < 0 ? "loss" : "neutral"}
+          />
+          <MiniStat label={t("dash.openTrades")} value={String(stats.openCount)} />
+          <MiniStat
+            label={t("dash.avgWinR")}
+            value={stats.avgWinR === null ? "—" : `+${stats.avgWinR.toFixed(2)}R`}
+            tone={stats.avgWinR !== null ? "profit" : "neutral"}
+          />
+          <MiniStat
+            label={t("dash.avgLossR")}
+            value={stats.avgLossR === null ? "—" : `-${stats.avgLossR.toFixed(2)}R`}
+            tone={stats.avgLossR !== null ? "loss" : "neutral"}
+          />
+          <MiniStat
+            label={t("dash.expectancy")}
+            value={stats.expectancyR === null ? "—" : `${stats.expectancyR >= 0 ? "+" : ""}${stats.expectancyR.toFixed(2)}R`}
+            tone={stats.expectancyR === null ? "neutral" : stats.expectancyR >= 0 ? "profit" : "loss"}
+          />
+          <MiniStat label={t("dash.profitFactor")} value={formatNumber(stats.profitFactor)} />
+        </CardContent>
+      </Card>
 
       <EquityCurveChart
         trades={trades}

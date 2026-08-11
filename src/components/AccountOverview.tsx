@@ -1,11 +1,23 @@
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Separator } from "@/components/ui/separator";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { formatPercent, formatUsd } from "@/lib/format";
 import { computeAccountOverview } from "@/services/stats";
 import type { Trade } from "@/types/db";
 import { cn } from "@/lib/utils";
+
+function GroupTitle({ label, className }: { label: string; className?: string }) {
+  return (
+    <div className="flex items-center gap-2 pb-1.5">
+      <span className={cn("text-[10px] font-semibold uppercase tracking-wider", className)}>{label}</span>
+      <div className="flex-1">
+        <Separator />
+      </div>
+    </div>
+  );
+}
 
 function Row({
   label,
@@ -78,16 +90,37 @@ export function AccountOverview({
       <CardHeader className="pb-2">
         <CardTitle className="text-sm font-medium text-muted-foreground">{t("overview.title")}</CardTitle>
       </CardHeader>
-      <CardContent className="grid gap-x-8 sm:grid-cols-2">
+      <CardContent className="grid gap-x-10 gap-y-4 sm:grid-cols-3">
         <div>
+          <GroupTitle label={t("overview.groupFunds")} className="text-primary" />
           <Row label={t("overview.capital")} value={formatUsd(o.capital)} />
-          <Row label="1R" value={formatUsd(o.oneR)} sub={formatPercent(o.riskPct / 100)} />
+          <Row
+            label={t("overview.cash")}
+            value={formatUsd(o.cash)}
+            sub={o.cashPct === null ? undefined : formatPercent(o.cashPct)}
+          />
+          {marked ? (
+            <Row label={t("overview.positionsMarket")} value={formatUsd(o.equityMarket)} sub={`× ${o.openCount}`} />
+          ) : (
+            <Row label={t("overview.positionsCost")} value={formatUsd(o.equityCost)} sub={`× ${o.openCount}`} />
+          )}
+          <Row label="NAV" value={formatUsd(o.navMarket)} />
+        </div>
+        <div>
+          <GroupTitle label={t("table.groupPerf")} className="text-profit" />
           <Row
             label={t("overview.ytdPnl")}
             value={formatUsd(o.realizedYtd)}
             sub={formatPercent(o.ytdPct)}
             valueClass={pnlClass(o.realizedYtd)}
           />
+          {marked && (
+            <Row
+              label={t("overview.unrealized")}
+              value={formatUsd(o.unrealized)}
+              valueClass={pnlClass(o.unrealized)}
+            />
+          )}
           <Row
             label={t("overview.expectancyUsd")}
             value={o.expectancyUsd === null ? "—" : formatUsd(o.expectancyUsd)}
@@ -95,24 +128,8 @@ export function AccountOverview({
           />
         </div>
         <div>
-          <Row
-            label={t("overview.cash")}
-            value={formatUsd(o.cash)}
-            sub={o.cashPct === null ? undefined : formatPercent(o.cashPct)}
-          />
-          {marked ? (
-            <>
-              <Row label={t("overview.positionsMarket")} value={formatUsd(o.equityMarket)} sub={`× ${o.openCount}`} />
-              <Row
-                label={t("overview.unrealized")}
-                value={formatUsd(o.unrealized)}
-                valueClass={pnlClass(o.unrealized)}
-              />
-            </>
-          ) : (
-            <Row label={t("overview.positionsCost")} value={formatUsd(o.equityCost)} sub={`× ${o.openCount}`} />
-          )}
-          <Row label="NAV" value={formatUsd(o.navMarket)} />
+          <GroupTitle label={t("table.groupRisk")} className="text-loss" />
+          <Row label="1R" value={formatUsd(o.oneR)} sub={formatPercent(o.riskPct / 100)} />
           <Row
             label={t("overview.pdd")}
             value={formatUsd(o.pdd)}
@@ -121,7 +138,7 @@ export function AccountOverview({
           />
           <Row label="PDD NAV" value={formatUsd(o.pddNav)} valueClass={pddClass(o.pddPct)} />
         </div>
-        <p className="mt-2 text-[11px] text-muted-foreground sm:col-span-2">
+        <p className="mt-1 text-[11px] text-muted-foreground sm:col-span-3">
           {!marked && t("overview.costBasisNote")}
           {marked && unpricedOpen > 0 && (
             <span className="text-warning">
