@@ -148,7 +148,7 @@ export default function Analysis() {
                     <TableHead className="text-right bg-warning/[0.07]">{t("analysis.down20")}</TableHead>
                     <TableHead className="text-right">{t("analysis.universe")}</TableHead>
                     <TableHead className="text-right">T2108</TableHead>
-                    <TableHead className="text-right">S&P 500</TableHead>
+                    <TableHead className="text-right">SPY</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
