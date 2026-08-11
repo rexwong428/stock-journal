@@ -69,6 +69,32 @@ async function refreshUniverse(service: SupabaseClient, polyKey: string) {
   return tickers.length;
 }
 
+async function loadBasketTickers(service: SupabaseClient): Promise<Set<string>> {
+  const rows = await readAll<{ ticker: string }>((from, to) =>
+    service.from("basket_tickers").select("ticker").order("ticker", { ascending: true }).range(from, to),
+  );
+  return new Set(rows.map((r) => r.ticker));
+}
+
+async function upsertBasketBars(
+  service: SupabaseClient,
+  basketSet: Set<string>,
+  date: string,
+  results: Array<{ T?: string; o?: number; h?: number; l?: number; c?: number }>,
+) {
+  const bars = [];
+  for (const bar of results) {
+    if (bar?.T && basketSet.has(bar.T) && Number(bar.c) > 0) {
+      bars.push({ ticker: bar.T, trade_date: date, o: Number(bar.o), h: Number(bar.h), l: Number(bar.l), c: Number(bar.c) });
+    }
+  }
+  for (let i = 0; i < bars.length; i += 1000) {
+    const { error } = await service.from("basket_bars").upsert(bars.slice(i, i + 1000));
+    if (error) throw new Error(error.message);
+  }
+  return bars.length;
+}
+
 async function fetchMissingDays(service: SupabaseClient, polyKey: string, max: number) {
   const wanted = calendarWeekdays(HORIZON_CALENDAR_DAYS);
   const existing = await readAll<{ trade_date: string }>((from, to) =>
@@ -77,6 +103,7 @@ async function fetchMissingDays(service: SupabaseClient, polyKey: string, max: n
   const have = new Set(existing.map((r) => r.trade_date.slice(0, 10)));
   const missing = wanted.filter((d) => !have.has(d));
 
+  const basketSet = await loadBasketTickers(service);
   let fetched = 0;
   for (const date of missing.slice(0, max)) {
     const resp = await fetch(
@@ -95,6 +122,7 @@ async function fetchMissingDays(service: SupabaseClient, polyKey: string, max: n
     // Holidays return zero results — store the empty map so we stop retrying.
     const { error } = await service.from("market_daily").upsert({ trade_date: date, closes });
     if (error) throw new Error(error.message);
+    await upsertBasketBars(service, basketSet, date, data?.results ?? []);
     fetched += 1;
     await sleep(POLY_GAP_MS);
   }
@@ -118,6 +146,35 @@ Deno.serve(async (req) => {
     if (action === "fetch") {
       const result = await fetchMissingDays(service, polyKey, Math.min(Number(body?.max ?? 5), 8));
       return json(result);
+    }
+    if (action === "basket-backfill") {
+      const max = Math.min(Number(body?.max ?? 8), 10);
+      const wanted = calendarWeekdays(560);
+      const { data: dates, error: dErr } = await service.rpc("basket_bar_dates");
+      if (dErr) throw new Error(dErr.message);
+      const have = new Set((dates ?? []).map((d: string) => String(d).slice(0, 10)));
+      const missing = wanted.filter((d) => !have.has(d));
+      const basketSet = await loadBasketTickers(service);
+      let fetched = 0;
+      for (const date of missing.slice(0, max)) {
+        const resp = await fetch(
+          `https://api.polygon.io/v2/aggs/grouped/locale/us/market/stocks/${date}?adjusted=true&apiKey=${polyKey}`,
+        );
+        if (resp.status === 429) {
+          await sleep(POLY_GAP_MS);
+          continue;
+        }
+        if (!resp.ok) throw new Error(`polygon grouped HTTP ${resp.status} for ${date}`);
+        const data = await resp.json();
+        const stored = await upsertBasketBars(service, basketSet, date, data?.results ?? []);
+        if (stored === 0) {
+          // Holiday: park a marker row so this date stops looking missing.
+          await service.from("basket_bars").upsert({ ticker: "_HOLIDAY_", trade_date: date, o: 0.0001, h: 0.0001, l: 0.0001, c: 0.0001 });
+        }
+        fetched += 1;
+        await sleep(POLY_GAP_MS);
+      }
+      return json({ fetched, remaining: Math.max(0, missing.length - fetched) });
     }
     if (action === "compute") {
       const { data: unpacked, error: e1 } = await service.rpc("refresh_market_closes");

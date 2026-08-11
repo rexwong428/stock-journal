@@ -160,6 +160,15 @@ export const translations = {
   "analysis.up20": { en: "+20% / 5d", zh: "+20%／5日" },
   "analysis.down20": { en: "−20% / 5d", zh: "−20%／5日" },
   "analysis.universe": { en: "Universe", zh: "股票總數" },
+  "analysis.reports": { en: "Basket reports", zh: "Basket 報告" },
+  "analysis.reportsEmpty": {
+    en: "No reports yet — the first one lands after the next US close.",
+    zh: "暫未有報告——下一個美股收市後會產生第一份。",
+  },
+  "analysis.reportsHint": {
+    en: "Generated daily after the US close; tap a date to open that day's PDF.",
+    zh: "每日美股收市後自動產生;點選日期即可開啟該日 PDF。",
+  },
   "analysis.noData": {
     en: "Breadth data is still being collected — check back shortly.",
     zh: "市寬數據收集中——請稍後再查看。",

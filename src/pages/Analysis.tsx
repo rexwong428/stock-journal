@@ -1,5 +1,6 @@
 import { CheckCircle2, MinusCircle, XCircle } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { BasketReports } from "@/components/BasketReports";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useLanguage } from "@/contexts/LanguageContext";
@@ -96,6 +97,8 @@ export default function Analysis() {
           action={t("analysis.failAction")}
         />
       </div>
+
+      <BasketReports />
 
       <Card>
         <CardHeader className="pb-2">
