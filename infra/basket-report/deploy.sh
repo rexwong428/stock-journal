@@ -18,7 +18,8 @@ export SUPABASE_DB_PASSWORD
 DB_URL="postgresql://postgres.smzpnariieghorlkiyhf:${SUPABASE_DB_PASSWORD}@aws-0-ap-northeast-1.pooler.supabase.com:5432/postgres"
 
 aws ecr get-login-password --region "$REGION" | docker login --username AWS --password-stdin "$ACCOUNT.dkr.ecr.$REGION.amazonaws.com"
-docker build --platform linux/amd64 -t "$REPO" .
+# --provenance/--sbom off: Lambda rejects OCI manifest lists (attestations)
+docker build --platform linux/amd64 --provenance=false --sbom=false -t "$REPO" .
 docker tag "$REPO:latest" "$IMAGE"
 docker push "$IMAGE"
 
