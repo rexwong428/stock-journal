@@ -840,25 +840,13 @@ export function TradeFormDialog({
                 variant="outline"
                 size="sm"
                 onClick={() =>
-                  setForm((f) => {
-                    const agg = aggregateLegs(f);
-                    const total = agg ? agg.qty : Number(f.quantity) || 0;
-                    const exited =
-                      (Number(f.exit_quantity) || 0) +
-                      f.exitLegs.reduce((a, l) => a + (Number(l.quantity) || 0), 0);
-                    const remaining = Math.max(0, total - exited);
-                    return {
-                      ...f,
-                      exitLegs: [
-                        ...f.exitLegs,
-                        {
-                          entry_date: new Date().toISOString().slice(0, 10),
-                          entry_price: "",
-                          quantity: remaining > 0 ? String(remaining) : "",
-                        },
-                      ],
-                    };
-                  })
+                  setForm((f) => ({
+                    ...f,
+                    exitLegs: [
+                      ...f.exitLegs,
+                      { entry_date: new Date().toISOString().slice(0, 10), entry_price: "", quantity: "" },
+                    ],
+                  }))
                 }
               >
                 {t("trade.addExitLeg")}
