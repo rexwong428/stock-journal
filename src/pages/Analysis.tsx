@@ -1,3 +1,4 @@
+import { useMemo } from "react";
 import { CheckCircle2, MinusCircle, XCircle } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { BasketReports } from "@/components/BasketReports";
@@ -44,8 +45,11 @@ function RegimeCard({
   );
 }
 
-const HEAD = "px-2 py-1.5 text-right text-[11px] whitespace-nowrap";
-const CELL = "px-2 py-1.5 text-right font-stat text-[13px] whitespace-nowrap";
+const HEAD = "px-1.5 py-1.5 text-right text-[11px] whitespace-nowrap";
+const CELL = "px-1.5 py-1.5 text-right font-stat text-[12px] whitespace-nowrap";
+const GROUP = "h-7 text-[11px] font-semibold uppercase tracking-wider";
+const PRIMARY_TINT = "bg-primary/[0.05]";
+const SECONDARY_TINT = "bg-warning/[0.07]";
 
 const fmt = (v: number | null) => (v === null ? "—" : v.toLocaleString("en-US"));
 const fmtRatio = (v: number | null) => (v === null ? "—" : v.toFixed(2));
@@ -64,11 +68,32 @@ function ratioClass(v: number | null): string | undefined {
   return v >= 1 ? "bg-profit/[0.14] text-profit" : "bg-loss/[0.14] text-loss";
 }
 
+/** 20% study ratios (the sheet's "up ratio"/"down ratio", reverse-engineered
+ *  from its own numbers): 5- and 10-day sums of up20 ÷ down20. rows are
+ *  date-DESCENDING, so the window for row i is rows[i..i+span-1]. */
+function studyRatio(rows: MarketBreadthRow[], i: number, span: number): number | null {
+  if (i + span > rows.length) return null;
+  let up = 0;
+  let down = 0;
+  for (let k = i; k < i + span; k++) {
+    if (rows[k].up20_5 === null || rows[k].down20_5 === null) return null;
+    up += rows[k].up20_5 as number;
+    down += rows[k].down20_5 as number;
+  }
+  if (down === 0) return up === 0 ? null : Math.round(up * 100) / 100;
+  return Math.round((up / down) * 100) / 100;
+}
+
 export default function Analysis() {
   const { t } = useLanguage();
-  const { data: rows = [], isLoading } = useMarketBreadth(40);
+  const { data: rows = [], isLoading } = useMarketBreadth(50);
   const latest: MarketBreadthRow | undefined = rows[0];
   const regime = latest ? classifyRegime(latest) : "selective";
+
+  const studyRatios = useMemo(
+    () => rows.map((_, i) => ({ r5: studyRatio(rows, i, 5), r10: studyRatio(rows, i, 10) })),
+    [rows],
+  );
 
   return (
     <div className="space-y-6">
@@ -121,57 +146,65 @@ export default function Analysis() {
               <Table>
                 <TableHeader>
                   <TableRow className="border-b-0 hover:bg-transparent">
+                    <TableHead colSpan={4} className={cn(GROUP, "text-muted-foreground")}>
+                      20% Study
+                    </TableHead>
                     <TableHead className="h-7" />
-                    <TableHead
-                      colSpan={4}
-                      className="h-7 text-[11px] font-semibold uppercase tracking-wider text-primary bg-primary/[0.05]"
-                    >
+                    <TableHead colSpan={6} className={cn(GROUP, "text-primary", PRIMARY_TINT)}>
                       {t("analysis.primaryGroup")}
                     </TableHead>
-                    <TableHead
-                      colSpan={10}
-                      className="h-7 text-[11px] font-semibold uppercase tracking-wider text-warning bg-warning/[0.07]"
-                    >
+                    <TableHead colSpan={6} className={cn(GROUP, "text-warning", SECONDARY_TINT)}>
                       {t("analysis.secondaryGroup")}
                     </TableHead>
-                    <TableHead colSpan={2} className="h-7" />
+                    <TableHead colSpan={3} className="h-7" />
                   </TableRow>
                   <TableRow>
-                    <TableHead className="px-2 py-1.5 text-[11px] whitespace-nowrap">{t("analysis.date")}</TableHead>
-                    <TableHead className={cn(HEAD, "bg-primary/[0.05]")}>{t("analysis.up4")}</TableHead>
-                    <TableHead className={cn(HEAD, "bg-primary/[0.05]")}>{t("analysis.down4")}</TableHead>
-                    <TableHead className={cn(HEAD, "bg-primary/[0.05]")}>{t("analysis.ratio5")}</TableHead>
-                    <TableHead className={cn(HEAD, "bg-primary/[0.05]")}>{t("analysis.ratio10")}</TableHead>
-                    <TableHead className={cn(HEAD, "bg-warning/[0.07]")}>{t("analysis.up25q")}</TableHead>
-                    <TableHead className={cn(HEAD, "bg-warning/[0.07]")}>{t("analysis.down25q")}</TableHead>
-                    <TableHead className={cn(HEAD, "bg-warning/[0.07]")}>{t("analysis.up25m")}</TableHead>
-                    <TableHead className={cn(HEAD, "bg-warning/[0.07]")}>{t("analysis.down25m")}</TableHead>
-                    <TableHead className={cn(HEAD, "bg-warning/[0.07]")}>{t("analysis.up50m")}</TableHead>
-                    <TableHead className={cn(HEAD, "bg-warning/[0.07]")}>{t("analysis.down50m")}</TableHead>
-                    <TableHead className={cn(HEAD, "bg-warning/[0.07]")}>{t("analysis.up13")}</TableHead>
-                    <TableHead className={cn(HEAD, "bg-warning/[0.07]")}>{t("analysis.down13")}</TableHead>
-                    <TableHead className={cn(HEAD, "bg-warning/[0.07]")}>{t("analysis.up20")}</TableHead>
-                    <TableHead className={cn(HEAD, "bg-warning/[0.07]")}>{t("analysis.down20")}</TableHead>
+                    <TableHead className={HEAD}>{t("analysis.up20")}</TableHead>
+                    <TableHead className={HEAD}>{t("analysis.down20")}</TableHead>
+                    <TableHead className={HEAD}>{t("analysis.ratio5")}</TableHead>
+                    <TableHead className={HEAD}>{t("analysis.ratio10")}</TableHead>
+                    <TableHead className="px-1.5 py-1.5 text-[11px] whitespace-nowrap">{t("analysis.date")}</TableHead>
+                    <TableHead className={cn(HEAD, PRIMARY_TINT)}>{t("analysis.up4")}</TableHead>
+                    <TableHead className={cn(HEAD, PRIMARY_TINT)}>{t("analysis.down4")}</TableHead>
+                    <TableHead className={cn(HEAD, PRIMARY_TINT)}>{t("analysis.ratio5")}</TableHead>
+                    <TableHead className={cn(HEAD, PRIMARY_TINT)}>{t("analysis.ratio10")}</TableHead>
+                    <TableHead className={cn(HEAD, PRIMARY_TINT)}>{t("analysis.up25q")}</TableHead>
+                    <TableHead className={cn(HEAD, PRIMARY_TINT)}>{t("analysis.down25q")}</TableHead>
+                    <TableHead className={cn(HEAD, SECONDARY_TINT)}>{t("analysis.up25m")}</TableHead>
+                    <TableHead className={cn(HEAD, SECONDARY_TINT)}>{t("analysis.down25m")}</TableHead>
+                    <TableHead className={cn(HEAD, SECONDARY_TINT)}>{t("analysis.up50m")}</TableHead>
+                    <TableHead className={cn(HEAD, SECONDARY_TINT)}>{t("analysis.down50m")}</TableHead>
+                    <TableHead className={cn(HEAD, SECONDARY_TINT)}>{t("analysis.up13")}</TableHead>
+                    <TableHead className={cn(HEAD, SECONDARY_TINT)}>{t("analysis.down13")}</TableHead>
+                    <TableHead className={HEAD}>{t("analysis.universe")}</TableHead>
                     <TableHead className={HEAD}>T2108</TableHead>
                     <TableHead className={HEAD}>SPY</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {rows.map((row) => (
+                  {rows.map((row, i) => (
                     <TableRow key={row.trade_date}>
-                      <TableCell className="px-2 py-1.5 whitespace-nowrap font-medium text-[13px]">{row.trade_date.slice(5)}</TableCell>
-                      <TableCell className={cn(CELL, pairClass(row.up4, row.down4, "up"))}>
-                        {fmt(row.up4)}
+                      <TableCell className={cn(CELL, pairClass(row.up20_5, row.down20_5, "up"))}>
+                        {fmt(row.up20_5)}
                       </TableCell>
+                      <TableCell className={cn(CELL, pairClass(row.down20_5, row.up20_5, "down"))}>
+                        {fmt(row.down20_5)}
+                      </TableCell>
+                      <TableCell className={cn(CELL, ratioClass(studyRatios[i]?.r5 ?? null))}>
+                        {fmtRatio(studyRatios[i]?.r5 ?? null)}
+                      </TableCell>
+                      <TableCell className={cn(CELL, ratioClass(studyRatios[i]?.r10 ?? null))}>
+                        {fmtRatio(studyRatios[i]?.r10 ?? null)}
+                      </TableCell>
+                      <TableCell className="px-1.5 py-1.5 whitespace-nowrap font-medium text-[12px]">
+                        {row.trade_date.slice(5)}
+                      </TableCell>
+                      <TableCell className={cn(CELL, pairClass(row.up4, row.down4, "up"))}>{fmt(row.up4)}</TableCell>
                       <TableCell className={cn(CELL, pairClass(row.down4, row.up4, "down"))}>
                         {fmt(row.down4)}
                       </TableCell>
-                      <TableCell className={cn(CELL, ratioClass(row.ratio5))}>
-                        {fmtRatio(row.ratio5)}
-                      </TableCell>
-                      <TableCell className={cn(CELL, ratioClass(row.ratio10))}>
-                        {fmtRatio(row.ratio10)}
-                      </TableCell>
+                      <TableCell className={cn(CELL, ratioClass(row.ratio5))}>{fmtRatio(row.ratio5)}</TableCell>
+                      <TableCell className={cn(CELL, ratioClass(row.ratio10))}>{fmtRatio(row.ratio10)}</TableCell>
                       <TableCell className={cn(CELL, pairClass(row.up25q, row.down25q, "up"))}>
                         {fmt(row.up25q)}
                       </TableCell>
@@ -196,12 +229,7 @@ export default function Analysis() {
                       <TableCell className={cn(CELL, pairClass(row.down13_34, row.up13_34, "down"))}>
                         {fmt(row.down13_34)}
                       </TableCell>
-                      <TableCell className={cn(CELL, pairClass(row.up20_5, row.down20_5, "up"))}>
-                        {fmt(row.up20_5)}
-                      </TableCell>
-                      <TableCell className={cn(CELL, pairClass(row.down20_5, row.up20_5, "down"))}>
-                        {fmt(row.down20_5)}
-                      </TableCell>
+                      <TableCell className={cn(CELL, "text-muted-foreground")}>{fmt(row.universe)}</TableCell>
                       <TableCell className={CELL}>{fmtRatio(row.t2108)}</TableCell>
                       <TableCell className={CELL}>
                         {row.spx === null ? "—" : row.spx.toLocaleString("en-US", { minimumFractionDigits: 2 })}
@@ -212,10 +240,7 @@ export default function Analysis() {
               </Table>
             </div>
           )}
-          <p className="mt-3 text-[12px] text-muted-foreground">
-            {t("analysis.footnote")}
-            {latest && ` ・ ${t("analysis.universe")}: ${latest.universe.toLocaleString("en-US")}`}
-          </p>
+          <p className="mt-3 text-[12px] text-muted-foreground">{t("analysis.footnote")}</p>
         </CardContent>
       </Card>
     </div>
