@@ -24,12 +24,15 @@ export function TradesTable({
   onRowClick,
   emptyText,
   variant = "compact",
+  nav = null,
 }: {
   trades: Trade[];
   onRowClick?: (trade: Trade) => void;
   emptyText: string;
   /** "full" mirrors every column of the original spreadsheet log. */
   variant?: "compact" | "full";
+  /** Portfolio NAV — 風險 % is each trade's risk as a share of this. */
+  nav?: number | null;
 }) {
   const { t, langPick } = useLanguage();
   const { data: prices } = useSymbolPrices();
@@ -121,7 +124,10 @@ export function TradesTable({
               trade.entry_date,
               trade.exit_date ?? (isOpen ? new Date().toISOString().slice(0, 10) : null),
             );
-            const riskPct = trade.risk_amount !== null && entryCost > 0 ? trade.risk_amount / entryCost : null;
+            // Risk as a share of the whole portfolio: what a full stop-out of
+            // this position would cost the account.
+            const riskPct =
+              trade.risk_amount !== null && nav !== null && nav > 0 ? trade.risk_amount / nav : null;
             const pnlPct = displayPnl !== null && entryCost > 0 ? displayPnl / entryCost : null;
             return (
               <TableRow

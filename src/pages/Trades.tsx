@@ -8,7 +8,11 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { TradesTable } from "@/components/TradesTable";
 import { TradeFormDialog } from "@/components/TradeFormDialog";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { useAccounts } from "@/hooks/useAccounts";
+import { useSymbolPrices } from "@/hooks/usePrices";
+import { useProfile } from "@/hooks/useProfile";
 import { useTrades } from "@/hooks/useTrades";
+import { computeAccountOverview } from "@/services/stats";
 import type { Trade } from "@/types/db";
 
 type Filter = "all" | "open" | "closed";
@@ -16,6 +20,17 @@ type Filter = "all" | "open" | "closed";
 export default function Trades() {
   const { t } = useLanguage();
   const { data: trades = [], isLoading } = useTrades();
+  const { data: profile } = useProfile();
+  const { data: accounts = [] } = useAccounts();
+  const { data: prices } = useSymbolPrices();
+
+  // Portfolio NAV (mark-to-market, journal-wide) — denominator for 風險 %.
+  const accountsCapital = accounts.reduce((acc, a) => acc + (a.starting_capital ?? 0), 0);
+  const capital = profile?.capital ?? (accountsCapital > 0 ? accountsCapital : null);
+  const nav =
+    capital && capital > 0
+      ? computeAccountOverview(trades, capital, profile?.risk_pct ?? 3, new Date().getFullYear(), prices).navMarket
+      : null;
   // Default tab: open positions when any exist, otherwise everything.
   // A manual tab choice (non-null) always wins.
   const [filter, setFilter] = useState<Filter | null>(null);
@@ -78,6 +93,7 @@ export default function Trades() {
             <TradesTable
               trades={filtered}
               variant="full"
+              nav={nav}
               emptyText={t("trades.empty")}
               onRowClick={(trade) => {
                 setEditing(trade);
