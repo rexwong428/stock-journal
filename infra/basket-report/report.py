@@ -215,6 +215,7 @@ for name in sorted_keys:
 
         ma = {'10': ohlc['Close'].rolling(10).mean(), '21': ohlc['Close'].ewm(span=21, adjust=False).mean(), '50': ohlc['Close'].rolling(50).mean(), '200': ohlc['Close'].rolling(200).mean()}
         bb_sma, bb_std = ohlc['Close'].rolling(20).mean(), ohlc['Close'].rolling(20).std()
+        ti65 = ohlc['Close'] / ohlc['Close'].rolling(65).mean()
         
         matrix_df = pd.DataFrame({'o': ohlc['Open'], 'c': ohlc['Close'], '10': ma['10'], '21': ma['21'], '50': ma['50']})
         patterns = [">".join(np.array(matrix_df.columns)[row]) for row in np.argsort(-matrix_df.values, axis=1)]
@@ -242,7 +243,8 @@ for name in sorted_keys:
             "name": name, "ohlc_p": ohlc[mask], "colors_p": ohlc['Color'][mask].tolist(),
             "sma10": ma['10'][mask], "ema21": ma['21'][mask], "sma50": ma['50'][mask], "sma200": ma['200'][mask],
             "bb_upper": bb_sma[mask] + 2*bb_std[mask], "bb_lower": bb_sma[mask] - 2*bb_std[mask],
-            "ad_summation": ad_sum[mask], "ad_sma4": ad_sma4[mask], "ad_ema21": ad_ema21[mask]
+            "ad_summation": ad_sum[mask], "ad_sma4": ad_sma4[mask], "ad_ema21": ad_ema21[mask],
+            "ti65": ti65[mask]
         })
     except Exception as e: print(f" ⚠️ {name} 錯誤: {e}")
 
@@ -314,6 +316,12 @@ AD_HANDLES = [
     Patch(facecolor='#310A0A', edgecolor='#4A2A2A', label='Summation < SMA 4  (bearish)'),
 ]
 
+TI65_HANDLES = [
+    Line2D([], [], color='white',   lw=1.6,          label='TI65 = Close / SMA 65'),
+    Line2D([], [], color='#3DBB6E', lw=1.2, ls='--', label='1.05 strong'),
+    Line2D([], [], color='#E8564D', lw=1.2, ls='--', label='0.95 weak'),
+]
+
 def _add_legend(ax, handles, loc, anchor, ncol, fontsize=7.5, title=None):
     leg = ax.legend(handles=handles, loc=loc, bbox_to_anchor=anchor, ncol=ncol,
                     fontsize=fontsize, framealpha=0.82, facecolor='#0A0A0A',
@@ -331,8 +339,9 @@ def _add_legend(ax, handles, loc, anchor, ncol, fontsize=7.5, title=None):
 def draw_base_subplots(fig, gs, item, is_pdf=False):
     ax_main = fig.add_subplot(gs[0])
     ax_col  = fig.add_subplot(gs[1], sharex=ax_main)
-    ax_broad = fig.add_subplot(gs[2], sharex=ax_main)
-    for sub_ax in [ax_main, ax_col, ax_broad]:
+    ax_ti   = fig.add_subplot(gs[2], sharex=ax_main)
+    ax_broad = fig.add_subplot(gs[3], sharex=ax_main)
+    for sub_ax in [ax_main, ax_col, ax_ti, ax_broad]:
         sub_ax.set_facecolor('#111111')
         for spine in sub_ax.spines.values(): spine.set_color('#333333')
     ax_col.axis('off')
@@ -344,6 +353,7 @@ def draw_base_subplots(fig, gs, item, is_pdf=False):
         mpf.make_addplot(item["bb_upper"], color='orange', linestyle='--', width=1.0, alpha=0.4, ax=ax_main),
         mpf.make_addplot(item["bb_lower"], color='orange', linestyle='--', width=1.0, alpha=0.4, ax=ax_main),
         mpf.make_addplot(np.ones(len(item["ohlc_p"])), type='bar', color=item["colors_p"], width=0.8, alpha=0.8, ylim=(0,1), ax=ax_col),
+        mpf.make_addplot(item["ti65"], color='white', width=1.5, ax=ax_ti),
         mpf.make_addplot(item["ad_summation"], color='white', width=1.5, ax=ax_broad),
         mpf.make_addplot(item["ad_sma4"], color='red', linestyle='--', width=1.5, ax=ax_broad),
         mpf.make_addplot(item["ad_ema21"], color='cyan', linestyle='--', width=1.2, alpha=0.5, ax=ax_broad)
@@ -352,11 +362,12 @@ def draw_base_subplots(fig, gs, item, is_pdf=False):
     # 修正：原本 PNG 會變成 "...Basket DailyChart"（少一個空格），PDF 則完全冇 "Chart"
     ax_main.set_title(f'{item["name"]} Basket Daily Chart' + (f'  ({today_str})' if is_pdf else ''),
                       color='white', fontsize=14, weight='bold', pad=10)
-    for sub_ax in [ax_main, ax_broad]:
+    for sub_ax in [ax_main, ax_ti, ax_broad]:
         sub_ax.tick_params(axis='y', colors='white', labelsize=8)
         sub_ax.grid(True, color='#252525', linestyle='-', linewidth=0.5, alpha=0.6)
     ax_main.tick_params(axis='x', bottom=False, labelbottom=False)
     ax_col.tick_params(axis='x', bottom=False, labelbottom=False)
+    ax_ti.tick_params(axis='x', bottom=False, labelbottom=False)
     ax_main.text(0.015, 0.90, "Price Panel", color='#FFFFFF', alpha=0.65, fontsize=11, fontweight='bold', transform=ax_main.transAxes)
 
     # ---- 新增：Price Panel 圖例（左上）+ Momentum Barcode 色碼（左下）----
@@ -387,6 +398,17 @@ def draw_base_subplots(fig, gs, item, is_pdf=False):
 
     # ---- 新增：A/D Panel 圖例（左上，必須喺 fill_between 之後）----
     _add_legend(ax_broad, AD_HANDLES, 'upper left', (0.012, 0.865), 3, fs)
+
+    # ---- TI65 (Trend Intensity)：指數收市 ÷ SMA65，>1.05 強勢 / <0.95 弱勢 ----
+    # 先鎖 ylim 再畫閾值線／背景，免得 axhline 拉闊自動縮放範圍
+    ax_ti.text(0.015, 0.80, "TI65 (Trend Intensity)", color='#FFFFFF', alpha=0.65, fontsize=11, fontweight='bold', transform=ax_ti.transAxes)
+    ti_floor, ti_roof = ax_ti.get_ylim()
+    ax_ti.axhline(1.05, color='#3DBB6E', linestyle='--', linewidth=0.9, alpha=0.85)
+    ax_ti.axhline(0.95, color='#E8564D', linestyle='--', linewidth=0.9, alpha=0.85)
+    ax_ti.fill_between(x_range, ti_floor, ti_roof, where=(item["ti65"] >= 1.05).values, facecolor="#082E08", alpha=0.75, step='mid')
+    ax_ti.fill_between(x_range, ti_floor, ti_roof, where=(item["ti65"] <= 0.95).values, facecolor="#310A0A", alpha=0.75, step='mid')
+    ax_ti.set_ylim(ti_floor, ti_roof)
+    _add_legend(ax_ti, TI65_HANDLES, 'lower left', (0.012, 0.04), 3, fs)
 
 print("📈 【第三階段】生成 30 個交易日的市場統計表格...")
 
@@ -560,7 +582,7 @@ print("📸 【第五階段】批次生成 86 張獨立板塊 K 線圖...")
 for item in ([] if os.environ.get("SKIP_PNG") else rendered_plots_data):
     safe_name = re.sub(r'[^a-zA-Z0-9_\-]', '', re.sub(r'\s+', '_', item["name"].replace('.', '_').replace('/', '_')))
     fig = plt.figure(figsize=(15, 11), facecolor='#111111')
-    gs = fig.add_gridspec(3, 1, height_ratios=[4.6, 0.4, 2.5], hspace=0.06, top=0.92, bottom=0.06, left=0.06, right=0.94)
+    gs = fig.add_gridspec(4, 1, height_ratios=[4.6, 0.4, 1.3, 2.5], hspace=0.06, top=0.92, bottom=0.06, left=0.06, right=0.94)
     draw_base_subplots(fig, gs, item, is_pdf=False)
     fig.savefig(f"{output_dir}/{safe_name or 'b_'}.png", dpi=250, bbox_inches='tight')
     plt.close(fig)
@@ -572,7 +594,7 @@ if rendered_plots_data:
             fig_pdf = plt.figure(figsize=(16, 24), facecolor='#111111')
             outer_gs = fig_pdf.add_gridspec(2, 1, hspace=0.18, top=0.96, bottom=0.04, left=0.06, right=0.94)
             for idx, item in enumerate(rendered_plots_data[i:i+2]):
-                draw_base_subplots(fig_pdf, outer_gs[idx].subgridspec(3, 1, height_ratios=[4.6, 0.4, 2.5], hspace=0.06), item, is_pdf=True)
+                draw_base_subplots(fig_pdf, outer_gs[idx].subgridspec(4, 1, height_ratios=[4.6, 0.4, 1.3, 2.5], hspace=0.06), item, is_pdf=True)
             pdf.savefig(fig_pdf, dpi=200, bbox_inches='tight')
             plt.close(fig_pdf)
         for fig_sum in summary_figs:
