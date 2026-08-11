@@ -159,6 +159,8 @@ export const translations = {
   "analysis.down13": { en: "−13% / 34d", zh: "−13%／34日" },
   "analysis.up20": { en: "+20% / 5d", zh: "+20%／5日" },
   "analysis.down20": { en: "−20% / 5d", zh: "−20%／5日" },
+  "analysis.upRatio": { en: "Up ratio", zh: "Up ratio" },
+  "analysis.downRatio": { en: "Down ratio", zh: "Down ratio" },
   "analysis.universe": { en: "Universe", zh: "股票總數" },
   "analysis.reports": { en: "Basket reports", zh: "Basket 報告" },
   "analysis.rrgTitle": { en: "Basket rotation (RRG)", zh: "Basket 輪動圖（RRG）" },

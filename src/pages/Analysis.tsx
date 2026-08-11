@@ -164,8 +164,8 @@ export default function Analysis() {
                   <TableRow>
                     <TableHead className={HEAD}>{t("analysis.up20")}</TableHead>
                     <TableHead className={HEAD}>{t("analysis.down20")}</TableHead>
-                    <TableHead className={HEAD}>{t("analysis.ratio5")}</TableHead>
-                    <TableHead className={HEAD}>{t("analysis.ratio10")}</TableHead>
+                    <TableHead className={HEAD}>{t("analysis.upRatio")}</TableHead>
+                    <TableHead className={HEAD}>{t("analysis.downRatio")}</TableHead>
                     <TableHead className="px-1.5 py-1.5 text-[11px] whitespace-nowrap">{t("analysis.date")}</TableHead>
                     <TableHead className={cn(HEAD, PRIMARY_TINT)}>{t("analysis.up4")}</TableHead>
                     <TableHead className={cn(HEAD, PRIMARY_TINT)}>{t("analysis.down4")}</TableHead>
