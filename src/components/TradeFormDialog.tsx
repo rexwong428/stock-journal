@@ -370,6 +370,14 @@ export function TradeFormDialog({
             </p>
           )}
 
+          <div className="flex items-center gap-3 pt-1">
+            <span className="text-xs font-semibold uppercase tracking-wider text-primary">
+              {t("trade.basicSection")}
+            </span>
+            <div className="flex-1">
+              <Separator />
+            </div>
+          </div>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
             {field("symbol", t("trade.symbol"), { placeholder: "AAPL", disabled: isSynced })}
             <div className="space-y-1">
@@ -503,7 +511,14 @@ export function TradeFormDialog({
             {field("commission", t("trade.commission"), { type: "number", step: "0.01", disabled: isSynced })}
           </div>
 
-          <Separator />
+          <div className="flex items-center gap-3 pt-1">
+            <span className="text-xs font-semibold uppercase tracking-wider text-primary">
+              {t("trade.notesSection")}
+            </span>
+            <div className="flex-1">
+              <Separator />
+            </div>
+          </div>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
             <div className="space-y-1">
               <Label className="text-xs">{t("trade.strategy")}</Label>
