@@ -165,8 +165,9 @@ export default function Dashboard() {
 
       <AccountOverview trades={trades} capital={capital} riskPct={riskPct} year={currentYear} prices={prices} />
 
+      <div className="grid gap-4 lg:grid-cols-3">
       <Card>
-        <CardContent className="grid grid-cols-4 gap-x-4 gap-y-3 p-4 lg:grid-cols-8">
+        <CardContent className="grid grid-cols-2 gap-x-6 gap-y-4 p-4 sm:grid-cols-4 lg:grid-cols-2">
           <MiniStat label={t("dash.trades")} value={String(stats.closedCount)} />
           <MiniStat label={t("dash.winRate")} value={formatPercent(stats.winRate)} />
           <MiniStat
@@ -193,6 +194,10 @@ export default function Dashboard() {
           <MiniStat label={t("dash.profitFactor")} value={formatNumber(stats.profitFactor)} />
         </CardContent>
       </Card>
+      <div className="lg:col-span-2">
+        <QuarterlyPerformance trades={trades} currentYear={currentYear} />
+      </div>
+      </div>
 
       <EquityCurveChart
         trades={trades}
@@ -206,8 +211,6 @@ export default function Dashboard() {
         capital={capital}
         snapshots={trades.length === allTrades.length ? snapshots : []}
       />
-
-      <QuarterlyPerformance trades={trades} currentYear={currentYear} />
 
       <Card>
         <CardHeader className="flex flex-row items-center justify-between pb-2">
