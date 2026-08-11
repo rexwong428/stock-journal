@@ -21,6 +21,7 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const POLY_GAP_MS = 13_000;
 const HORIZON_CALENDAR_DAYS = 220; // ≈150 trading days: quarter lookback + display window
 
+const dayMs = 86_400_000;
 const isoDay = (ms: number) => new Date(ms).toISOString().slice(0, 10);
 
 function calendarWeekdays(back: number): string[] {
@@ -164,6 +165,39 @@ Deno.serve(async (req) => {
     if (action === "fetch") {
       const result = await fetchMissingDays(service, polyKey, Math.min(Number(body?.max ?? 5), 8));
       return json(result);
+    }
+    if (action === "basket-ticker-backfill") {
+      // History for newly added basket tickers: one per-ticker aggregates
+      // call covers the whole 18-month window.
+      const tickers: string[] = Array.isArray(body?.tickers) ? body.tickers.slice(0, 10) : [];
+      const from = isoDay(Date.now() - 560 * dayMs);
+      const to = isoDay(Date.now());
+      const results: Record<string, number> = {};
+      for (const ticker of tickers) {
+        const resp = await fetch(
+          `https://api.polygon.io/v2/aggs/ticker/${encodeURIComponent(ticker)}/range/1/day/${from}/${to}?adjusted=true&limit=50000&apiKey=${polyKey}`,
+        );
+        if (!resp.ok) {
+          results[ticker] = -resp.status;
+          await sleep(POLY_GAP_MS);
+          continue;
+        }
+        const data = await resp.json();
+        const bars = (data?.results ?? [])
+          .filter((b: { c?: number }) => Number(b.c) > 0)
+          .map((b: { t: number; o: number; h: number; l: number; c: number }) => ({
+            ticker,
+            trade_date: isoDay(Number(b.t)),
+            o: Number(b.o), h: Number(b.h), l: Number(b.l), c: Number(b.c),
+          }));
+        for (let i = 0; i < bars.length; i += 1000) {
+          const { error } = await service.from("basket_bars").upsert(bars.slice(i, i + 1000));
+          if (error) throw new Error(error.message);
+        }
+        results[ticker] = bars.length;
+        await sleep(POLY_GAP_MS);
+      }
+      return json({ results });
     }
     if (action === "basket-backfill") {
       const max = Math.min(Number(body?.max ?? 8), 10);
