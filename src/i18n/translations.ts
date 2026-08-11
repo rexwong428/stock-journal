@@ -169,8 +169,8 @@ export const translations = {
     zh: "暫未有報告——下一個美股收市後會產生第一份。",
   },
   "analysis.reportsHint": {
-    en: "Generated daily after the US close; tap a date to open that day's PDF.",
-    zh: "每日美股收市後自動產生;點選日期即可開啟該日 PDF。",
+    en: "Generated daily after the US close; tap a date to download that day's PDF.",
+    zh: "每日美股收市後自動產生;點選日期即可下載該日 PDF。",
   },
   "analysis.noData": {
     en: "Breadth data is still being collected — check back shortly.",

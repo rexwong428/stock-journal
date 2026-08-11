@@ -1,5 +1,6 @@
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { FileText } from "lucide-react";
+import { Download, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -24,13 +25,28 @@ export function BasketReports() {
     },
   });
 
-  const openReport = async (name: string) => {
-    const { data, error } = await supabase.storage.from("reports").createSignedUrl(`basket/${name}`, 120);
+  const [pending, setPending] = useState<string | null>(null);
+
+  const downloadReport = async (name: string) => {
+    setPending(name);
+    // The `download` option makes Storage answer with Content-Disposition:
+    // attachment — the anchor's own download attribute is ignored on a
+    // cross-origin URL, so the header is what actually saves the file.
+    const { data, error } = await supabase.storage
+      .from("reports")
+      .createSignedUrl(`basket/${name}`, 120, { download: `Basket_Report_${name}` });
+    setPending(null);
     if (error || !data?.signedUrl) {
       toast.error(t("common.error"));
       return;
     }
-    window.open(data.signedUrl, "_blank", "noopener");
+    const a = document.createElement("a");
+    a.href = data.signedUrl;
+    a.rel = "noopener";
+    a.download = `Basket_Report_${name}`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
   };
 
   return (
@@ -49,9 +65,14 @@ export function BasketReports() {
                 variant="outline"
                 size="sm"
                 className="font-stat"
-                onClick={() => void openReport(f.name)}
+                disabled={pending === f.name}
+                onClick={() => void downloadReport(f.name)}
               >
-                <FileText className="h-4 w-4" />
+                {pending === f.name ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Download className="h-4 w-4" />
+                )}
                 {f.name.replace(".pdf", "")}
               </Button>
             ))}
