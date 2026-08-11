@@ -199,6 +199,8 @@ export const translations = {
   "trade.source": { en: "Source", zh: "來源" },
   "trade.sourceManual": { en: "Manual", zh: "手動" },
   "trade.sourceIb": { en: "IBKR", zh: "IBKR" },
+  "trade.entrySection": { en: "Entry", zh: "進場" },
+  "trade.exitSection": { en: "Exit", zh: "離場" },
   "trade.assetClass": { en: "Asset class", zh: "類別" },
   "trade.multiplier": { en: "Contract multiplier", zh: "合約乘數" },
   "assetClass.stock": { en: "Stock", zh: "股票" },

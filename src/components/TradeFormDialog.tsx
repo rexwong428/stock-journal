@@ -17,6 +17,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { Separator } from "@/components/ui/separator";
 import { Textarea } from "@/components/ui/textarea";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { useLanguage } from "@/contexts/LanguageContext";
@@ -408,7 +409,17 @@ export function TradeFormDialog({
               <div />
             )}
             <div />
+          </div>
 
+          <div className="flex items-center gap-3 pt-1">
+            <span className="text-xs font-semibold uppercase tracking-wider text-primary">
+              {t("trade.entrySection")}
+            </span>
+            <div className="flex-1">
+              <Separator />
+            </div>
+          </div>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
             {field("entry_date", t("trade.entryDate"), { type: "date", disabled: isSynced })}
             {field("entry_price", t("trade.entryPrice"), { type: "number", step: "0.01", disabled: isSynced })}
             {field("quantity", t("trade.quantity"), { type: "number", step: "1", disabled: isSynced })}
@@ -416,11 +427,24 @@ export function TradeFormDialog({
             {field("initial_stop", t("trade.initialStop"), { type: "number", step: "0.01" })}
             {field("initial_target", t("trade.initialTarget"), { type: "number", step: "0.01" })}
             {field("trailing_stop", t("trade.trailingStop"), { type: "number", step: "0.01" })}
+          </div>
 
+          <div className="flex items-center gap-3 pt-1">
+            <span className="text-xs font-semibold uppercase tracking-wider text-primary">
+              {t("trade.exitSection")}
+            </span>
+            <div className="flex-1">
+              <Separator />
+            </div>
+          </div>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
             {field("exit_date", t("trade.exitDate"), { type: "date", disabled: isSynced })}
             {field("exit_price", t("trade.exitPrice"), { type: "number", step: "0.01", disabled: isSynced })}
             {field("commission", t("trade.commission"), { type: "number", step: "0.01", disabled: isSynced })}
+          </div>
 
+          <Separator />
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
             <div className="space-y-1">
               <Label className="text-xs">{t("trade.strategy")}</Label>
               {newStrategyMode ? (
