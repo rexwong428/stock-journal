@@ -73,7 +73,7 @@ const EMPTY: FormState = {
   trailing_stop: "",
   exit_date: "",
   exit_price: "",
-  commission: "0",
+  commission: "", // empty = 0 on save
   notes: "",
 };
 
@@ -379,7 +379,7 @@ export function TradeFormDialog({
             </div>
           </div>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-            {field("symbol", t("trade.symbol"), { placeholder: "AAPL", disabled: isSynced })}
+            {field("symbol", t("trade.symbol"), { disabled: isSynced })}
             <div className="space-y-1">
               <Label className="text-xs">{t("trade.direction")}</Label>
               <Select value={form.direction} onValueChange={(v) => set("direction")(v)} disabled={isSynced}>
@@ -387,8 +387,8 @@ export function TradeFormDialog({
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="long">{t("trade.long")}</SelectItem>
-                  <SelectItem value="short">{t("trade.short")}</SelectItem>
+                  <SelectItem value="long">{t("trade.longBadge")}</SelectItem>
+                  <SelectItem value="short">{t("trade.shortBadge")}</SelectItem>
                 </SelectContent>
               </Select>
             </div>

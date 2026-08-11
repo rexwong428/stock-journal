@@ -173,8 +173,6 @@ export const translations = {
   // Trade fields
   "trade.symbol": { en: "Symbol", zh: "代號" },
   "trade.direction": { en: "Direction", zh: "方向" },
-  "trade.long": { en: "Long", zh: "做多" },
-  "trade.short": { en: "Short", zh: "做空" },
   "trade.longBadge": { en: "Long", zh: "多" },
   "trade.shortBadge": { en: "Short", zh: "空" },
   "trade.status": { en: "Status", zh: "狀態" },
