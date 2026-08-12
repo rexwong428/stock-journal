@@ -100,7 +100,6 @@ export const translations = {
   "sizing.title": { en: "1R Position Sizing", zh: "1R 倉位計算" },
   "sizing.sl": { en: "SL price", zh: "止損價" },
   "sizing.riskPct": { en: "Risk %", zh: "風險 %" },
-  "sizing.risk": { en: "Risk", zh: "風險" },
   "sizing.enterRiskUsd": {
     en: "Enter the dollar risk for this trade.",
     zh: "輸入這筆交易的風險金額。",

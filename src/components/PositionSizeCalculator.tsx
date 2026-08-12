@@ -1,11 +1,11 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { formatPercent, formatUsd } from "@/lib/format";
 import { positionSize } from "@/services/stats";
-import { cn } from "@/lib/utils";
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
@@ -34,10 +34,15 @@ export function PositionSizeCalculator({
   const [usdInput, setUsdInput] = useState("");
   const [editingPct, setEditingPct] = useState(false);
 
-  // Sync from the profile only while the user is NOT mid-edit — otherwise a
-  // background refetch can overwrite (or interleave with) their typing.
+  // Sync from the profile only when the profile value actually changed, and
+  // only while the user is NOT mid-edit. Reacting to the editingPct flip alone
+  // would stomp what they just typed: blur fires setEditingPct(false) before
+  // the save round-trips, so the prop is still the OLD % at that moment.
+  const syncedPct = useRef(riskPct);
   useEffect(() => {
-    if (!editingPct) setPctInput(String(riskPct));
+    if (riskPct === syncedPct.current || editingPct) return;
+    syncedPct.current = riskPct;
+    setPctInput(String(riskPct));
   }, [riskPct, editingPct]);
 
   const pct = Number(pctInput);
@@ -55,6 +60,7 @@ export function PositionSizeCalculator({
   };
 
   const switchMode = (next: "pct" | "usd") => {
+    if (next === mode) return;
     // Seed the dollar field with the current 1R so switching starts from the
     // configured risk rather than an empty box.
     if (next === "usd" && usdInput.trim() === "" && navR !== null) setUsdInput(String(navR));
@@ -70,8 +76,18 @@ export function PositionSizeCalculator({
 
   return (
     <Card>
-      <CardHeader className="pb-2">
+      <CardHeader className="flex flex-row items-center justify-between pb-2">
         <CardTitle className="text-sm font-medium text-muted-foreground">{t("sizing.title")}</CardTitle>
+        <Tabs value={mode} onValueChange={(v) => switchMode(v as "pct" | "usd")}>
+          <TabsList className="h-8">
+            <TabsTrigger value="pct" className="px-2.5 py-1 text-xs">
+              %
+            </TabsTrigger>
+            <TabsTrigger value="usd" className="px-2.5 py-1 text-xs">
+              $
+            </TabsTrigger>
+          </TabsList>
+        </Tabs>
       </CardHeader>
       <CardContent className="space-y-3">
         <div className="grid grid-cols-3 gap-3">
@@ -102,29 +118,9 @@ export function PositionSizeCalculator({
             />
           </div>
           <div className="space-y-1">
-            <div className="flex items-center justify-between gap-1">
-              <Label htmlFor="sizing-risk" className="text-xs">
-                {t("sizing.risk")}
-              </Label>
-              <div className="flex overflow-hidden rounded-md border border-border">
-                {(["pct", "usd"] as const).map((m) => (
-                  <button
-                    key={m}
-                    type="button"
-                    aria-pressed={mode === m}
-                    onClick={() => switchMode(m)}
-                    className={cn(
-                      "px-1.5 py-0.5 text-[11px] leading-none transition-colors",
-                      mode === m
-                        ? "bg-primary/15 font-medium text-primary"
-                        : "text-muted-foreground hover:text-foreground",
-                    )}
-                  >
-                    {m === "pct" ? "%" : "$"}
-                  </button>
-                ))}
-              </div>
-            </div>
+            <Label htmlFor="sizing-risk" className="text-xs">
+              {mode === "pct" ? t("sizing.riskPct") : t("sizing.riskUsd")}
+            </Label>
             {mode === "pct" ? (
               <Input
                 id="sizing-risk"
