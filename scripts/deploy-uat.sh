@@ -17,5 +17,7 @@ aws s3 sync dist/ "s3://$BUCKET/" --delete \
 aws s3 cp dist/index.html "s3://$BUCKET/index.html" \
   --cache-control "no-cache" --content-type "text/html"
 
-aws cloudfront create-invalidation --distribution-id "$DISTRIBUTION_ID" --paths "/index.html" >/dev/null
+# "/*" — the SPA serves index.html under "/", "/auth", etc., and each path is
+# its own CloudFront cache key, so invalidating only /index.html misses them.
+aws cloudfront create-invalidation --distribution-id "$DISTRIBUTION_ID" --paths "/*" >/dev/null
 echo "Deployed: https://d2lrjywrzled5u.cloudfront.net"
