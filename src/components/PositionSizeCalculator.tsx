@@ -5,12 +5,15 @@ import { Label } from "@/components/ui/label";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { formatPercent, formatUsd } from "@/lib/format";
 import { positionSize } from "@/services/stats";
+import { cn } from "@/lib/utils";
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
 /**
- * 1R position sizing. The risk unit floats with NAV: 1R = NAV × risk %, and
- * the % is editable right here (persisted to the profile via onSaveRiskPct).
+ * 1R position sizing. Risk is entered either as a % of NAV (the default —
+ * the profile's setting, editable here and persisted via onSaveRiskPct) or as
+ * a flat dollar amount for a one-off. Dollar mode is deliberately transient:
+ * it stays until the page reloads, then falls back to the saved %.
  */
 export function PositionSizeCalculator({
   nav,
@@ -26,7 +29,9 @@ export function PositionSizeCalculator({
   const { t } = useLanguage();
   const [entry, setEntry] = useState("");
   const [stop, setStop] = useState("");
+  const [mode, setMode] = useState<"pct" | "usd">("pct");
   const [pctInput, setPctInput] = useState(String(riskPct));
+  const [usdInput, setUsdInput] = useState("");
   const [editingPct, setEditingPct] = useState(false);
 
   // Sync from the profile only while the user is NOT mid-edit — otherwise a
@@ -37,10 +42,23 @@ export function PositionSizeCalculator({
 
   const pct = Number(pctInput);
   const pctValid = Number.isFinite(pct) && pct > 0 && pct <= 100;
-  const oneR = nav !== null && nav > 0 && pctValid ? round2((nav * pct) / 100) : null;
+  const navR = nav !== null && nav > 0 && pctValid ? round2((nav * pct) / 100) : null;
+
+  const usd = Number(usdInput);
+  const usdValid = usdInput.trim() !== "" && Number.isFinite(usd) && usd > 0;
+  const oneR = mode === "pct" ? navR : usdValid ? round2(usd) : null;
+  // Dollar mode still reports what that risk is as a share of NAV.
+  const impliedPct = mode === "usd" && oneR !== null && nav !== null && nav > 0 ? oneR / nav : null;
 
   const persistPct = () => {
     if (pctValid && pct !== riskPct) onSaveRiskPct(pct);
+  };
+
+  const switchMode = (next: "pct" | "usd") => {
+    // Seed the dollar field with the current 1R so switching starts from the
+    // configured risk rather than an empty box.
+    if (next === "usd" && usdInput.trim() === "" && navR !== null) setUsdInput(String(navR));
+    setMode(next);
   };
 
   const result = useMemo(() => {
@@ -84,24 +102,56 @@ export function PositionSizeCalculator({
             />
           </div>
           <div className="space-y-1">
-            <Label htmlFor="sizing-pct" className="text-xs">
-              {t("sizing.riskPct")}
-            </Label>
-            <Input
-              id="sizing-pct"
-              type="number"
-              step="0.5"
-              min="0.1"
-              max="100"
-              className="h-9"
-              value={pctInput}
-              onFocus={() => setEditingPct(true)}
-              onChange={(e) => setPctInput(e.target.value)}
-              onBlur={() => {
-                setEditingPct(false);
-                persistPct();
-              }}
-            />
+            <div className="flex items-center justify-between gap-1">
+              <Label htmlFor="sizing-risk" className="text-xs">
+                {t("sizing.risk")}
+              </Label>
+              <div className="flex overflow-hidden rounded-md border border-border">
+                {(["pct", "usd"] as const).map((m) => (
+                  <button
+                    key={m}
+                    type="button"
+                    aria-pressed={mode === m}
+                    onClick={() => switchMode(m)}
+                    className={cn(
+                      "px-1.5 py-0.5 text-[11px] leading-none transition-colors",
+                      mode === m
+                        ? "bg-primary/15 font-medium text-primary"
+                        : "text-muted-foreground hover:text-foreground",
+                    )}
+                  >
+                    {m === "pct" ? "%" : "$"}
+                  </button>
+                ))}
+              </div>
+            </div>
+            {mode === "pct" ? (
+              <Input
+                id="sizing-risk"
+                type="number"
+                step="0.5"
+                min="0.1"
+                max="100"
+                className="h-9"
+                value={pctInput}
+                onFocus={() => setEditingPct(true)}
+                onChange={(e) => setPctInput(e.target.value)}
+                onBlur={() => {
+                  setEditingPct(false);
+                  persistPct();
+                }}
+              />
+            ) : (
+              <Input
+                id="sizing-risk"
+                type="number"
+                step="10"
+                min="0"
+                className="h-9"
+                value={usdInput}
+                onChange={(e) => setUsdInput(e.target.value)}
+              />
+            )}
           </div>
         </div>
 
@@ -129,13 +179,19 @@ export function PositionSizeCalculator({
           </div>
         </div>
 
-        {oneR !== null && nav !== null ? (
+        {oneR !== null ? (
           <p className="text-[12px] text-muted-foreground">
-            NAV {formatUsd(nav)} × {pctValid ? formatPercent(pct / 100) : "—"} = 1R {formatUsd(oneR)}
+            {mode === "pct" && nav !== null
+              ? `NAV ${formatUsd(nav)} × ${formatPercent(pct / 100)} = 1R ${formatUsd(oneR)}`
+              : impliedPct !== null && nav !== null
+                ? `1R ${formatUsd(oneR)} = NAV ${formatUsd(nav)} × ${formatPercent(impliedPct)}`
+                : `1R ${formatUsd(oneR)}`}
             {result && ` · ${t("sizing.riskPerShare")}: ${formatUsd(result.riskPerShare)}`}
           </p>
         ) : (
-          <p className="text-[12px] text-muted-foreground">{t("overview.setCapital")}</p>
+          <p className="text-[12px] text-muted-foreground">
+            {mode === "pct" ? t("overview.setCapital") : t("sizing.enterRiskUsd")}
+          </p>
         )}
       </CardContent>
     </Card>
