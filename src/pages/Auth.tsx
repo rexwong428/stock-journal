@@ -10,7 +10,6 @@ import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { useAuth } from "@/contexts/AuthContext";
 import { useLanguage } from "@/contexts/LanguageContext";
-import { supabase } from "@/integrations/supabase/client";
 
 export default function AuthPage() {
   const { user, loading, signIn, signUp } = useAuth();
@@ -18,7 +17,7 @@ export default function AuthPage() {
   const [busy, setBusy] = useState(false);
 
   const [signInForm, setSignInForm] = useState({ email: "", password: "" });
-  const [signUpForm, setSignUpForm] = useState({ email: "", password: "", displayName: "", inviteCode: "" });
+  const [signUpForm, setSignUpForm] = useState({ email: "", password: "", displayName: "" });
 
   if (!loading && user) return <Navigate to="/" replace />;
 
@@ -35,32 +34,14 @@ export default function AuthPage() {
   const onSignUp = async (e: FormEvent) => {
     e.preventDefault();
     setBusy(true);
-    // Pre-check the invite code via RPC: the DB trigger enforces it too, but
-    // GoTrue masks trigger exceptions as a generic "Database error saving new
-    // user", so this is the only way to tell the user their code is wrong.
-    const { data: codeOk, error: codeError } = await supabase.rpc("check_invite_code", {
-      p_code: signUpForm.inviteCode.trim(),
-    });
-    if (codeError || codeOk !== true) {
-      setBusy(false);
-      toast.error(codeError ? t("auth.error") : t("auth.invalidInvite"));
-      return;
-    }
     const { error, needsEmailConfirm } = await signUp({
       email: signUpForm.email.trim(),
       password: signUpForm.password,
       displayName: signUpForm.displayName.trim(),
-      inviteCode: signUpForm.inviteCode,
     });
     setBusy(false);
     if (error) {
-      // "Database error saving new user" here = the trigger rejected the code
-      // (e.g. its last use was consumed between the pre-check and signup).
-      toast.error(
-        error.includes("invalid_invite_code") || error.includes("Database error saving new user")
-          ? t("auth.invalidInvite")
-          : t("auth.error"),
-      );
+      toast.error(error.toLowerCase().includes("already") ? t("auth.emailTaken") : t("auth.error"));
       return;
     }
     if (needsEmailConfirm) toast.success(t("auth.checkEmail"));
@@ -150,15 +131,6 @@ export default function AuthPage() {
                         minLength={8}
                         value={signUpForm.password}
                         onChange={(e) => setSignUpForm((f) => ({ ...f, password: e.target.value }))}
-                      />
-                    </div>
-                    <div className="space-y-1">
-                      <Label htmlFor="signup-invite">{t("auth.inviteCode")}</Label>
-                      <Input
-                        id="signup-invite"
-                        required
-                        value={signUpForm.inviteCode}
-                        onChange={(e) => setSignUpForm((f) => ({ ...f, inviteCode: e.target.value }))}
                       />
                     </div>
                     <Button type="submit" className="w-full" disabled={busy}>

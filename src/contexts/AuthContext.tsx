@@ -11,7 +11,6 @@ interface AuthContextValue {
     email: string;
     password: string;
     displayName: string;
-    inviteCode: string;
   }) => Promise<{ error: string | null; needsEmailConfirm: boolean }>;
   signOut: () => Promise<void>;
 }
@@ -45,18 +44,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     email,
     password,
     displayName,
-    inviteCode,
   }: {
     email: string;
     password: string;
     displayName: string;
-    inviteCode: string;
   }) => {
     const { data, error } = await supabase.auth.signUp({
       email,
       password,
       options: {
-        data: { display_name: displayName, invite_code: inviteCode.trim() },
+        data: { display_name: displayName },
       },
     });
     if (error) {
