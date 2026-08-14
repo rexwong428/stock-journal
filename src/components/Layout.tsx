@@ -5,18 +5,21 @@ import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { useAuth } from "@/contexts/AuthContext";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { useIsAnalyst } from "@/hooks/useProfile";
 import { cn } from "@/lib/utils";
 
 export function Layout() {
   const { signOut } = useAuth();
   const { t } = useLanguage();
+  const { isAnalyst } = useIsAnalyst();
 
   const navItems = [
     { to: "/", label: t("nav.dashboard"), icon: LineChart, end: true },
     { to: "/trades", label: t("nav.trades"), icon: NotebookPen, end: false },
     { to: "/strategies", label: t("nav.strategies"), icon: Target, end: false },
     { to: "/tools", label: t("nav.tools"), icon: Calculator, end: false },
-    { to: "/analysis", label: t("nav.analysis"), icon: Activity, end: false },
+    // 分析 is analyst-only; RLS returns nothing to everyone else.
+    ...(isAnalyst ? [{ to: "/analysis", label: t("nav.analysis"), icon: Activity, end: false }] : []),
     { to: "/settings", label: t("nav.settings"), icon: SettingsIcon, end: false },
   ];
 

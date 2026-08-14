@@ -14,6 +14,9 @@ export interface Profile {
   base_currency: string;
   capital: number | null;
   risk_pct: number;
+  /** Gates the 分析 page — market breadth and the basket reports. Server-side
+   *  the column is not client-writable, so this can only be granted in the DB. */
+  is_analyst: boolean;
   created_at: string;
   updated_at: string;
 }

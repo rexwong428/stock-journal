@@ -16,6 +16,13 @@ export function useProfile() {
   });
 }
 
+/** Whether the signed-in user may see the 分析 page. `loading` matters: the nav
+ *  and the route guard must not flash or bounce before the profile arrives. */
+export function useIsAnalyst() {
+  const { data, isLoading } = useProfile();
+  return { isAnalyst: data?.is_analyst === true, loading: isLoading };
+}
+
 export function useUpdateProfile() {
   const { user } = useAuth();
   const queryClient = useQueryClient();

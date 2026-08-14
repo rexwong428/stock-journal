@@ -6,6 +6,7 @@ import { Toaster } from "@/components/ui/sonner";
 import { AuthProvider } from "@/contexts/AuthContext";
 import { LanguageProvider } from "@/contexts/LanguageContext";
 import { Layout } from "@/components/Layout";
+import { AnalystRoute } from "@/components/AnalystRoute";
 import { ProtectedRoute } from "@/components/ProtectedRoute";
 import AuthPage from "@/pages/Auth";
 import Dashboard from "@/pages/Dashboard";
@@ -49,7 +50,14 @@ export default function App() {
                     <Route path="/strategies" element={<Strategies />} />
                     <Route path="/strategies/:id" element={<StrategyDetail />} />
                     <Route path="/tools" element={<Tools />} />
-                    <Route path="/analysis" element={<Analysis />} />
+                    <Route
+                      path="/analysis"
+                      element={
+                        <AnalystRoute>
+                          <Analysis />
+                        </AnalystRoute>
+                      }
+                    />
                     <Route path="/settings" element={<Settings />} />
                   </Route>
                   <Route path="/index.html" element={<Navigate to="/" replace />} />
