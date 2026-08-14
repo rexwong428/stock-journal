@@ -4,6 +4,7 @@
 // Invoked by the dashboard's refresh button (user JWT) or pg_cron (service key).
 
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
+import { callerUser, isAnalyst, isServiceRole } from "../_shared/callerAuth.ts";
 
 const FINNHUB_QUOTE_URL = "https://finnhub.io/api/v1/quote";
 const corsHeaders = {
@@ -231,6 +232,21 @@ Deno.serve(async (req) => {
     const service: SupabaseClient = createClient(supabaseUrl, serviceKey);
 
     const body = await req.json().catch(() => ({}));
+
+    // verify_jwt is satisfied by the public anon key, so it proves nothing
+    // about the caller. The cron presents the service key; the dashboard's
+    // 更新報價 button presents a user JWT. backfill and probe-options are
+    // admin/diagnostic — they rewrite history and spend third-party quota —
+    // so they additionally require an analyst.
+    if (!isServiceRole(req)) {
+      const user = await callerUser(req);
+      if (!user) return json({ error: "Unauthorized", code: "auth" }, 401);
+      const adminAction = body?.action === "backfill" || body?.action === "probe-options";
+      if (adminAction && !(await isAnalyst(service, user.id))) {
+        return json({ error: "Forbidden", code: "forbidden" }, 403);
+      }
+    }
+
     if (body?.action === "probe-options") {
       // Diagnostic: does the free Alpha Vantage tier serve HISTORICAL_OPTIONS?
       const avKey = Deno.env.get("ALPHAVANTAGE_API_KEY");

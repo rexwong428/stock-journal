@@ -12,6 +12,7 @@
 // Polygon free tier: 5 req/min → every remote call is followed by a 13s sleep.
 
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
+import { callerUser, isAnalyst, isServiceRole } from "../_shared/callerAuth.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -226,6 +227,17 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   try {
     const service = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+
+    // Every action here writes market data and burns Polygon's 5 req/min free
+    // tier, and it all feeds the analyst-only 分析 page. Callers: the cron
+    // (service key) or an analyst. Without this the public anon key alone was
+    // enough to drive it.
+    if (!isServiceRole(req)) {
+      const user = await callerUser(req);
+      if (!user) return json({ error: "Unauthorized", code: "auth" }, 401);
+      if (!(await isAnalyst(service, user.id))) return json({ error: "Forbidden", code: "forbidden" }, 403);
+    }
+
     const polyKey = Deno.env.get("POLYGON_API_KEY");
     if (!polyKey) return json({ error: "POLYGON_API_KEY not configured", code: "config" }, 500);
 

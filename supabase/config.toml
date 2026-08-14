@@ -394,3 +394,17 @@ s3_secret_key = "env(S3_SECRET_KEY)"
 # declarative_schema_path = "./declarative"
 # JSON string passed through to pg-delta SQL formatting.
 # format_options = "{\"keywordCase\":\"upper\",\"indent\":2,\"maxWidth\":80,\"commaStyle\":\"trailing\"}"
+
+# Pinned, not left to the default: isServiceRole() in
+# supabase/functions/_shared/callerAuth.ts trusts the `role` claim of a legacy
+# service_role JWT, and that is only sound while the gateway verifies the
+# signature first. Turning either of these off reopens the hole these
+# functions were closed against.
+[functions.market-breadth]
+verify_jwt = true
+
+[functions.refresh-prices]
+verify_jwt = true
+
+[functions.ib-flex-sync]
+verify_jwt = true
