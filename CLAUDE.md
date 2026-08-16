@@ -38,6 +38,37 @@ domain, users). Invite-only. Base currency USD; schema stores per-row currency
 - Stats definitions live in `src/services/stats.ts` (R = pnl / risk_amount;
   expectancy averaged over R-tagged closed trades). Change with tests.
 
+## New tables and RPCs — grants are no longer automatic
+
+Since `20260815220000_data_api_default_privileges.sql`, `public` no longer
+auto-grants anything to `anon`/`authenticated`/`service_role`. The house style
+here — `create table` + `enable row level security` + `create policy`, used in
+all 23 existing migrations — now ships a table **nothing can read**: the
+policies are dead letters because the table-level GRANT is checked first.
+supabase-js returns `PGRST205` "Could not find the table … in the schema
+cache" (404), not a permissions error. This repo has no CI, so the first place
+it surfaces is a live user's browser.
+
+Every new table in `public` needs, in the same migration:
+
+```sql
+grant select, insert, update, delete on table public.<t> to authenticated;  -- trim to what's needed
+grant select, insert, update, delete on table public.<t> to service_role;   -- the market-breadth / ib-flex-sync functions need this
+grant usage, select on sequence public.<t>_id_seq to authenticated;         -- BIGSERIAL only; identity/uuid PKs are exempt
+```
+
+**RPCs are separate and default privileges cannot fix them.** Postgres re-adds
+PUBLIC's `EXECUTE` at creation time, so every new function is world-callable
+the moment it exists. Any new `security definer` function must carry:
+
+```sql
+revoke all on function public.<fn>(<args>) from public, anon, authenticated;
+grant execute on function public.<fn>(<args>) to <only the role that calls it>;
+```
+
+`revoke … from anon, authenticated` alone is not enough — PUBLIC still covers
+them.
+
 ## Commands / checks
 
 `npm run test`, `npm run lint`, `npm run build`, and
